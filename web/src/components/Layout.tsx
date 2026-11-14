@@ -1,10 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Users, FileText, LogOut, Bell, Search, Sun, Moon, ShieldCheck, Wallet, ChevronDown, User } from 'lucide-react';
+import { api } from '../lib/api';
+import { ClipboardCheck, Package } from 'lucide-react';
 
 export default function Layout() {
   const navigate = useNavigate();
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') || '{}'));
+
+  useEffect(() => {
+    api.get('/me').then((res) => {
+      localStorage.setItem('user', JSON.stringify(res.data));
+      setUser(res.data);
+    }).catch(() => {});
+  }, []);
   
   const [isDark, setIsDark] = useState(() => {
     return localStorage.getItem('theme') === 'dark' || 
@@ -27,13 +36,28 @@ export default function Layout() {
     navigate('/');
   };
 
+  const isAdmin = user.roles?.some((r: any) => r.name === 'super_admin');
   const menuItems = [
     { path: '/dashboard', name: 'Dashboard', icon: LayoutDashboard },
     { path: '/warga', name: 'Data Warga', icon: Users },
     { path: '/surat', name: 'Surat Menyurat', icon: FileText },
     { path: '/keuangan', name: 'Iuran & Kas', icon: Wallet },
     { path: '/profil', name: 'Profil Saya', icon: User },
+    ...(isAdmin ? [
+      { path: '/admin/pendaftaran', name: 'Pendaftaran RT', icon: ClipboardCheck },
+      { path: '/admin/paket', name: 'Kelola Paket', icon: Package },
+    ] : []),
   ];
+
+  const featureByPath: Record<string, string> = {
+    '/dashboard': 'dashboard',
+    '/warga': 'warga',
+    '/surat': 'surat',
+    '/keuangan': 'keuangan',
+  };
+  const visibleMenu = menuItems.filter(
+    (item) => isAdmin || !featureByPath[item.path] || !user.entitlements || user.entitlements[featureByPath[item.path]]
+  );
 
   return (
     <div className="flex h-screen bg-slate-50 dark:bg-slate-950 font-sans transition-colors duration-300">
@@ -50,7 +74,7 @@ export default function Layout() {
         
         <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
           <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 mt-2">Menu Utama</p>
-          {menuItems.map((item) => (
+          {visibleMenu.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}

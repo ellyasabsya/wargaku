@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\LetterRequest;
+use App\Services\EntitlementService;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -20,6 +21,16 @@ class LetterController extends Controller
             'letter_type' => 'required|string',
             'purpose' => 'required|string',
         ]);
+
+        $usedThisMonth = LetterRequest::whereYear('created_at', now()->year)
+            ->whereMonth('created_at', now()->month)
+            ->count();
+
+        app(EntitlementService::class)->assertWithinLimit(
+            (int) $request->user()->tenant_id,
+            'surat',
+            $usedThisMonth
+        );
 
         $letter = LetterRequest::create([
             'user_id' => $request->user()->id,
@@ -42,10 +53,8 @@ class LetterController extends Controller
         return response()->json($letter);
     }
 
-    // Fungsi Generate PDF
     public function downloadPdf(LetterRequest $letter)
     {
-        // Pastikan hanya bisa download jika sudah disetujui RW
         if ($letter->status !== 'approved_rw') {
             return response()->json(['message' => 'Surat belum disetujui sepenuhnya'], 403);
         }

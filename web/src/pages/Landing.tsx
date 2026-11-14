@@ -5,7 +5,7 @@ import {
   Sun, Moon, CheckCircle2, Smartphone, LockKeyhole, ScanLine, BellRing, BarChart3,
   FileDown, Building2, Sparkles,
 } from 'lucide-react';
-import { PLANS, rupiah } from '../lib/plans';
+import PricingPlans from '../components/PricingPlans';
 
 
 const features = [
@@ -39,7 +39,6 @@ const display = { fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-
 export default function Landing() {
   const [menu, setMenu] = useState(false);
   const [faq, setFaq] = useState<number | null>(0);
-  const [yearly, setYearly] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark');
 
   useEffect(() => {
@@ -56,7 +55,6 @@ export default function Landing() {
     document.head.appendChild(l);
   }, []);
 
-  const price = (m: number) => (yearly ? Math.round((m * 10) / 12 / 1000) * 1000 : m);
   const nav = [['Fitur', '#fitur'], ['Cara mulai', '#cara-mulai'], ['Harga', '#harga'], ['FAQ', '#faq']];
 
   return (
@@ -64,7 +62,7 @@ export default function Landing() {
       {/* NAV */}
       <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/80">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link to="/" className="flex items-center gap-2.5" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-800 text-white"><ShieldCheck size={20} /></span>
             <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white" style={display}>Wargaku</span>
           </Link>
@@ -215,42 +213,7 @@ export default function Landing() {
         </section>
 
         {/* HARGA */}
-        <section id="harga" className="scroll-mt-20 bg-[#06302f] py-20 text-white">
-          <div className="mx-auto max-w-5xl px-5">
-            <div className="text-center">
-              <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl" style={display}>Satu harga untuk satu RT.</h2>
-              <p className="mx-auto mt-4 max-w-xl text-teal-100/80">Warga tidak perlu berlangganan. Bayar tahunan dan hemat setara dua bulan.</p>
-              <div className="mx-auto mt-8 inline-flex rounded-full bg-white/10 p-1 text-sm font-semibold">
-                <button onClick={() => setYearly(false)} className={`rounded-full px-5 py-2 transition ${!yearly ? 'bg-white text-teal-900' : 'text-teal-100'}`}>Bulanan</button>
-                <button onClick={() => setYearly(true)} className={`rounded-full px-5 py-2 transition ${yearly ? 'bg-white text-teal-900' : 'text-teal-100'}`}>Tahunan</button>
-              </div>
-            </div>
-            <div className="mt-12 grid gap-6 md:grid-cols-2">
-              {PLANS.map((p) => (
-                <article key={p.id} className={`relative flex flex-col rounded-2xl p-8 ${p.featured ? 'bg-white text-slate-800 ring-4 ring-amber-400' : 'bg-white/[0.06] ring-1 ring-white/15'}`}>
-                  {p.featured && <span className="absolute -top-3.5 left-8 rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-teal-950">Paling dipilih</span>}
-                  <h3 className="text-2xl font-extrabold" style={display}>{p.name}</h3>
-                  <p className={`mt-2 text-sm leading-6 ${p.featured ? 'text-slate-500' : 'text-teal-100/70'}`}>{p.desc}</p>
-                  <p className="mt-6 flex items-end gap-1">
-                    <span className="text-4xl font-extrabold" style={display}>{rupiah(price(p.monthly))}</span>
-                    <span className={`pb-1 text-sm ${p.featured ? 'text-slate-400' : 'text-teal-100/60'}`}>/ bulan</span>
-                  </p>
-                  {yearly && <p className="mt-1 text-sm font-semibold text-amber-500">Ditagih {rupiah(p.monthly * 10)} per tahun</p>}
-                  <ul className="mt-7 flex-1 space-y-3 text-sm">
-                    {p.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2.5"><Check size={17} className={`mt-0.5 shrink-0 ${p.featured ? 'text-teal-700' : 'text-amber-300'}`} />{f}</li>
-                    ))}
-                  </ul>
-                  <Link to={`/daftar?paket=${p.id}&periode=${yearly ? 'tahunan' : 'bulanan'}`}
-                    className={`mt-8 inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-bold transition ${p.featured ? 'bg-teal-800 text-white hover:bg-teal-900' : 'bg-white text-teal-900 hover:bg-teal-50'}`}>
-                    Daftar paket {p.name} <ArrowRight size={17} />
-                  </Link>
-                </article>
-              ))}
-            </div>
-            <p className="mt-8 text-center text-sm text-teal-100/60">Harga sudah termasuk semua fitur pada paket. Pembayaran dilakukan saat pendaftaran.</p>
-          </div>
-        </section>
+        <PricingPlans display={display} />
 
         {/* KEAMANAN */}
         <section className="mx-auto max-w-6xl px-5 py-20">

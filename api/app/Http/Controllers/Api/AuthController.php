@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\EntitlementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -23,25 +24,34 @@ class AuthController extends Controller
         }
 
         $user = Auth::user();
-        
-        // Buat token untuk user ini
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'access_token' => $token,
             'token_type' => 'Bearer',
-            'user' => $user->load('roles'),
+            'user' => $this->userPayload($user),
         ]);
     }
 
     public function me(Request $request)
     {
-        return response()->json($request->user()->load('roles'));
+        return response()->json($this->userPayload($request->user()));
     }
 
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
         return response()->json(['message' => 'Berhasil logout']);
+    }
+
+    private function userPayload($user)
+    {
+        $user->load('roles');
+        $user->setAttribute(
+            'entitlements',
+            app(EntitlementService::class)->forTenant($user->tenant_id)
+        );
+
+        return $user;
     }
 }
