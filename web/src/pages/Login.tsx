@@ -2,7 +2,7 @@ import BackButton from '../components/BackButton';
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import { Mail, Lock, ShieldCheck, Eye, EyeOff, Moon, Sun, Users, FileText, Wallet, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, Moon, Sun, Users, FileText, Wallet, ArrowRight } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');

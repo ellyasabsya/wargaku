@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { User, Mail, Lock, ShieldCheck, Save, KeyRound, Eye, EyeOff, Check, X, AlertTriangle, CalendarClock, Building2 } from 'lucide-react';
+import { User, Mail, Lock, ShieldCheck, Save, KeyRound, Eye, EyeOff, Check, X, CalendarClock, Building2 } from 'lucide-react';
 
 const input =
   'w-full pl-10 pr-10 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-teal-500 outline-none text-sm text-slate-800 dark:text-white';

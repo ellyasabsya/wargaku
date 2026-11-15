@@ -4,12 +4,6 @@ import ApprovalResultModal from '../../components/ApprovalResultModal';
 import Pagination, { type PageMeta } from '../../components/Pagination';
 import { ClipboardCheck, X, Check, Ban, Copy } from 'lucide-react';
 
-const statusMap: Record<string, { label: string; cls: string }> = {
-  pending: { label: 'Menunggu', cls: 'bg-amber-100 text-amber-700' },
-  approved: { label: 'Disetujui', cls: 'bg-emerald-100 text-emerald-700' },
-  rejected: { label: 'Ditolak', cls: 'bg-red-100 text-red-700' },
-};
-
 const filters = [
   { key: 'all', label: 'Semua' },
   { key: 'unpaid', label: 'Belum bayar' },
@@ -22,12 +16,6 @@ const paidPayment = (r: any) => (r.payments || []).find((p: any) => p.status ===
 const isPaid = (r: any) => !!paidPayment(r);
 const manualPayment = (r: any) => (r.payments || []).filter((p: any) => p.method === 'manual').slice(-1)[0];
 const waitingManual = (r: any) => manualPayment(r)?.status === 'waiting';
-const payBadge = (r: any) =>
-  paidPayment(r)
-    ? { label: paidPayment(r).method === 'manual' ? 'Lunas (Transfer)' : 'Lunas', cls: 'bg-teal-100 text-teal-700' }
-    : waitingManual(r)
-    ? { label: 'Menunggu konfirmasi', cls: 'bg-sky-100 text-sky-700' }
-    : { label: 'Belum bayar', cls: 'bg-slate-200 text-slate-600' };
 const payLabel = (r: any) =>
   paidPayment(r)
     ? (paidPayment(r).method === 'manual' ? 'Lunas (Transfer)' : 'Lunas (Midtrans)')

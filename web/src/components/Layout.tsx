@@ -2,7 +2,7 @@ import PasswordBanner from './PasswordBanner';
 import NotificationBell from './NotificationBell';
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, FileText, LogOut, Search, Sun, Moon, ShieldCheck, Wallet, ChevronDown, User } from 'lucide-react';
+import { LayoutDashboard, Users, FileText, LogOut, Search, Sun, Moon, Wallet, ChevronDown, User } from 'lucide-react';
 import { api } from '../lib/api';
 import { ClipboardCheck, Package, CreditCard, BadgeCheck } from 'lucide-react';
 
@@ -81,6 +81,7 @@ export default function Layout() {
       { path: '/dashboard', name: 'Dashboard', icon: LayoutDashboard },
       { path: '/warga', name: 'Data Warga', icon: Users },
       { path: '/surat', name: 'Surat Menyurat', icon: FileText },
+      { path: '/surat-online/kop', name: 'Kop & Penandatangan', icon: FileText },
       { path: '/keuangan', name: 'Iuran & Kas', icon: Wallet },
     ]),
     { path: '/profil', name: 'Profil Saya', icon: User },
@@ -88,6 +89,7 @@ export default function Layout() {
   ];
 
   const featureByPath: Record<string, string> = {
+    '/surat-online/kop': 'surat_template',
     '/dashboard': 'dashboard',
     '/warga': 'warga',
     '/surat': 'surat',
