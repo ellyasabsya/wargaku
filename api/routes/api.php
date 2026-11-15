@@ -110,4 +110,3 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/notifications/{id}/read', [\App\Http\Controllers\Api\NotificationController::class, 'read']);
 });
 
-require __DIR__ . "/kas.php";
