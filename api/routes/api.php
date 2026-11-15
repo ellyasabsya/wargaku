@@ -22,14 +22,26 @@ Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\En
     Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
 
     Route::get('/dashboard', [DashboardController::class, 'summary'])->middleware(\App\Http\Middleware\EnsureFeature::class.':dashboard');
-    Route::apiResource('households', HouseholdController::class)->middleware(\App\Http\Middleware\EnsureFeature::class.':warga');
-    Route::post('/ocr/scan', [OcrController::class, 'scan'])->middleware(\App\Http\Middleware\EnsureFeature::class.':ocr_kk');
-    Route::apiResource('letters', LetterController::class)->middleware(\App\Http\Middleware\EnsureFeature::class.':surat');
-    Route::put('/letters/{letter}/status', [LetterController::class, 'updateStatus'])->middleware(\App\Http\Middleware\EnsureFeature::class.':surat');
-    Route::get('/letters/{letter}/pdf', [LetterController::class, 'downloadPdf'])->middleware(\App\Http\Middleware\EnsureFeature::class.':surat,surat_pdf');
-    
-    Route::apiResource('dues', DueController::class)->middleware(\App\Http\Middleware\EnsureFeature::class.':keuangan');
-    Route::put('/dues/{bill}/pay', [DueController::class, 'pay'])->middleware(\App\Http\Middleware\EnsureFeature::class.':keuangan');
+        Route::middleware(\App\Http\Middleware\EnsurePengurus::class)->group(function () {
+        Route::apiResource('households', HouseholdController::class)
+            ->only(['index', 'store'])
+            ->middleware(\App\Http\Middleware\EnsureFeature::class.':warga');
+        Route::post('/ocr/scan', [OcrController::class, 'scan'])
+            ->middleware(\App\Http\Middleware\EnsureFeature::class.':ocr_kk');
+
+        Route::apiResource('letters', LetterController::class)
+            ->only(['index', 'store'])
+            ->middleware(\App\Http\Middleware\EnsureFeature::class.':surat');
+        Route::put('/letters/{letter}/status', [LetterController::class, 'updateStatus'])
+            ->middleware(\App\Http\Middleware\EnsureFeature::class.':surat');
+        Route::get('/letters/{letter}/pdf', [LetterController::class, 'downloadPdf'])
+            ->middleware(\App\Http\Middleware\EnsureFeature::class.':surat,surat_pdf');
+
+        Route::apiResource('dues', DueController::class)
+            ->middleware(\App\Http\Middleware\EnsureFeature::class.':keuangan');
+        Route::put('/dues/{bill}/pay', [DueController::class, 'pay'])
+            ->middleware(\App\Http\Middleware\EnsureFeature::class.':keuangan');
+    });
 });
 
 Route::get('/plans', [\App\Http\Controllers\Api\PlanController::class, 'index']);
