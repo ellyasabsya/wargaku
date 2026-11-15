@@ -3,8 +3,13 @@
 use App\Http\Controllers\Api\Kas\ArrearsController;
 use App\Http\Controllers\Api\Kas\BillController;
 use App\Http\Controllers\Api\Kas\CollectionController;
+use App\Http\Controllers\Api\Kas\CollectorController;
+use App\Http\Controllers\Api\Kas\DashboardController;
+use App\Http\Controllers\Api\Kas\ExpenseController;
 use App\Http\Controllers\Api\Kas\FundController;
+use App\Http\Controllers\Api\Kas\HandoverController;
 use App\Http\Controllers\Api\Kas\PaymentController;
+use App\Http\Controllers\Api\Kas\ReportController;
 use App\Http\Middleware\EnsureFeature;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\ResolveTenant;
@@ -24,6 +29,10 @@ Route::prefix('kas')
             Route::get('payments', [PaymentController::class, 'index']);
             Route::get('arrears', [ArrearsController::class, 'index']);
             Route::get('arrears/{household}', [ArrearsController::class, 'show'])->whereNumber('household');
+
+            Route::get('handovers/summary', [HandoverController::class, 'summary']);
+            Route::get('handovers', [HandoverController::class, 'index']);
+            Route::post('handovers', [HandoverController::class, 'store']);
         });
 
         // Pengurus saja
@@ -32,5 +41,21 @@ Route::prefix('kas')
             Route::put('funds/{fund}', [FundController::class, 'update'])->whereNumber('fund');
             Route::post('periods/{period}/generate', [BillController::class, 'generate']);
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->whereNumber('payment');
+
+            Route::post('handovers/{handover}/verify', [HandoverController::class, 'verify'])->whereNumber('handover');
+            Route::post('handovers/{handover}/reject', [HandoverController::class, 'reject'])->whereNumber('handover');
+
+            Route::get('expenses', [ExpenseController::class, 'index']);
+            Route::post('expenses', [ExpenseController::class, 'store']);
+            Route::get('expenses/{expense}/proof', [ExpenseController::class, 'proof'])->whereNumber('expense');
+            Route::post('expenses/{expense}/void', [ExpenseController::class, 'void'])->whereNumber('expense');
+
+            Route::get('collectors', [CollectorController::class, 'index']);
+            Route::post('collectors', [CollectorController::class, 'store']);
+            Route::delete('collectors/{user}', [CollectorController::class, 'destroy'])->whereNumber('user');
+
+            Route::get('dashboard', [DashboardController::class, 'index']);
+            Route::get('reports/collection.csv', [ReportController::class, 'collection']);
+            Route::get('reports/ledger.csv', [ReportController::class, 'ledger']);
         });
     });
