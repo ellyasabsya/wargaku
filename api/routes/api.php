@@ -32,6 +32,13 @@ Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\En
             Route::post('/letter-templates/{id}/versions/{versionId}/approve', [\App\Http\Controllers\Api\LetterTemplateController::class, 'approveVersion'])->whereNumber(['id', 'versionId']);
             Route::post('/letter-templates/{id}/archive', [\App\Http\Controllers\Api\LetterTemplateController::class, 'archive'])->whereNumber('id');
         });
+        Route::middleware(\App\Http\Middleware\EnsureFeature::class.':surat_template')->group(function () {
+            Route::get('/letter-submissions', [\App\Http\Controllers\Api\LetterSubmissionController::class, 'index']);
+            Route::get('/letter-submissions/{id}', [\App\Http\Controllers\Api\LetterSubmissionController::class, 'show'])->whereNumber('id');
+            Route::post('/letter-submissions/{id}/review', [\App\Http\Controllers\Api\LetterSubmissionController::class, 'review'])->whereNumber('id');
+            Route::get('/letter-submissions/{id}/files/{fileId}', [\App\Http\Controllers\Api\LetterSubmissionController::class, 'file'])->whereNumber(['id', 'fileId']);
+            Route::post('/letter-submissions/{id}/save-resident', [\App\Http\Controllers\Api\LetterSubmissionController::class, 'saveResident'])->whereNumber('id');
+        });
         Route::get('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'show']);
         Route::post('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'store']);
         Route::delete('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'destroy']);

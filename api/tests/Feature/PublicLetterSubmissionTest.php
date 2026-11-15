@@ -19,6 +19,16 @@ class PublicLetterSubmissionTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Anggap semua RT uji punya fitur surat_template di paketnya.
+        $this->mock(\App\Services\EntitlementService::class, function ($mock) {
+            $mock->shouldReceive('forTenant')->andReturn(['surat_template' => ['label' => 'Template surat']]);
+        });
+    }
+
     private const NIK = '3171234567890001';
 
     private function makeRt(string $suffix, string $templateStatus = 'active'): array
@@ -193,6 +203,19 @@ class PublicLetterSubmissionTest extends TestCase
             'ktp' => UploadedFile::fake()->create('virus.exe', 10, 'application/x-msdownload'),
         ])->assertStatus(422);
 
+        $this->assertSame(0, LetterSubmission::withoutGlobalScope('tenant')->count());
+    }
+
+    public function test_tenant_without_feature_cannot_use_public_link(): void
+    {
+        [, $token, $template] = $this->makeRt('a');
+
+        $this->mock(\App\Services\EntitlementService::class, function ($mock) {
+            $mock->shouldReceive('forTenant')->andReturn([]);
+        });
+
+        $this->getJson("/api/public/surat/$token")->assertStatus(404);
+        $this->submit($token, $template->id, $this->validData())->assertStatus(404);
         $this->assertSame(0, LetterSubmission::withoutGlobalScope('tenant')->count());
     }
 }

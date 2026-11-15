@@ -40,6 +40,10 @@ class PublicLetterController extends Controller
         $tenant = Tenant::find($invite->tenant_id);
         abort_if(! $tenant || $tenant->status !== 'active', 404, 'Tautan tidak valid atau sudah tidak berlaku.');
 
+        // RT tanpa fitur surat_template di paketnya tidak boleh menerima pengajuan.
+        $entitlements = app(\App\Services\EntitlementService::class)->forTenant($tenant->id);
+        abort_if(! isset($entitlements['surat_template']), 404, 'Tautan tidak valid atau sudah tidak berlaku.');
+
         return $invite;
     }
 
