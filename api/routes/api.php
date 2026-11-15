@@ -135,3 +135,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/notifications/{id}/read', [\App\Http\Controllers\Api\NotificationController::class, 'read']);
 });
 
+
+// Halaman publik pengajuan surat (tanpa login, tenant ditentukan dari token).
+Route::get('/public/surat/{token}', [\App\Http\Controllers\Api\PublicLetterController::class, 'form'])
+    ->middleware('throttle:60,1');
+Route::post('/public/surat/{token}/submit', [\App\Http\Controllers\Api\PublicLetterController::class, 'submit'])
+    ->middleware('throttle:10,1');
+Route::get('/public/surat-status/{publicToken}', [\App\Http\Controllers\Api\PublicLetterController::class, 'status'])
+    ->middleware('throttle:60,1');
