@@ -38,7 +38,8 @@ Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\En
             ->middleware(\App\Http\Middleware\EnsureFeature::class.':surat,surat_pdf');
 
         Route::apiResource('dues', DueController::class)
-            ->middleware(\App\Http\Middleware\EnsureFeature::class.':keuangan');
+    ->only(['index', 'store'])
+    ->middleware(\App\Http\Middleware\EnsureFeature::class.':keuangan');
         Route::put('/dues/{bill}/pay', [DueController::class, 'pay'])
             ->middleware(\App\Http\Middleware\EnsureFeature::class.':keuangan');
     });
