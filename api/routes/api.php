@@ -12,7 +12,7 @@ use App\Http\Middleware\ResolveTenant;
 
 Route::post('/login', [AuthController::class, 'login']);
 
-Route::middleware(['auth:sanctum', ResolveTenant::class])->group(function () {
+Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\EnsureSubscriptionActive::class])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
     
@@ -50,3 +50,62 @@ Route::prefix('admin')
     ->group(function () {
         Route::get('features', [\App\Http\Controllers\Api\Admin\FeatureController::class, 'index']);
     });
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/payment-settings', [\App\Http\Controllers\PaymentSettingController::class, 'show']);
+    Route::put('/payment-settings', [\App\Http\Controllers\PaymentSettingController::class, 'update']);
+});
+
+Route::post('/registrations/{registration}/pay', [\App\Http\Controllers\Api\PaymentController::class, 'createSnap'])
+    ->middleware('throttle:10,1');
+Route::post('/midtrans/notification', [\App\Http\Controllers\Api\PaymentController::class, 'notification']);
+
+Route::get('/payment-methods', [\App\Http\Controllers\PaymentSettingController::class, 'show']);
+
+Route::get('/payment-status/{token}', [\App\Http\Controllers\Api\PublicPaymentController::class, 'show'])
+    ->middleware('throttle:60,1');
+Route::post('/payment-status/{token}/proof', [\App\Http\Controllers\Api\PublicPaymentController::class, 'uploadProof'])
+    ->middleware('throttle:10,1');
+Route::post('/payment-status/{token}/snap', [\App\Http\Controllers\Api\PublicPaymentController::class, 'snap'])
+    ->middleware('throttle:10,1');
+
+Route::prefix('admin')
+    ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureSuperAdmin::class])
+    ->group(function () {
+        Route::post('registrations/{registration}/confirm-payment', [\App\Http\Controllers\Api\Admin\ManualPaymentController::class, 'confirm']);
+        Route::post('registrations/{registration}/reject-payment', [\App\Http\Controllers\Api\Admin\ManualPaymentController::class, 'reject']);
+        Route::get('registrations/{registration}/proof', [\App\Http\Controllers\Api\Admin\ManualPaymentController::class, 'proof']);
+        Route::post('registrations/{registration}/resend-access', [\App\Http\Controllers\Api\Admin\ManualPaymentController::class, 'resendAccess']);
+    });
+
+Route::middleware('auth:sanctum')->get('/subscription/current', [\App\Http\Controllers\Api\Admin\SubscriptionController::class, 'current']);
+
+Route::prefix('admin')
+    ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureSuperAdmin::class])
+    ->group(function () {
+        Route::get('subscriptions', [\App\Http\Controllers\Api\Admin\SubscriptionController::class, 'index']);
+        Route::post('subscriptions/{subscription}/extend', [\App\Http\Controllers\Api\Admin\SubscriptionController::class, 'extend']);
+    });
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/subscription/renewal', [\App\Http\Controllers\Api\RenewalController::class, 'show']);
+    Route::post('/subscription/renewal/snap', [\App\Http\Controllers\Api\RenewalController::class, 'snap'])->middleware('throttle:10,1');
+    Route::post('/subscription/renewal/proof', [\App\Http\Controllers\Api\RenewalController::class, 'proof'])->middleware('throttle:10,1');
+});
+
+Route::prefix('admin')
+    ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureSuperAdmin::class])
+    ->group(function () {
+        Route::post('subscriptions/{subscription}/reject-payment', [\App\Http\Controllers\Api\Admin\SubscriptionController::class, 'rejectPayment']);
+        Route::get('subscriptions/{subscription}/proof', [\App\Http\Controllers\Api\Admin\SubscriptionController::class, 'proof']);
+    });
+
+Route::get('/admin/dashboard', [\App\Http\Controllers\Api\Admin\DashboardController::class, 'index'])
+    ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureSuperAdmin::class]);
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/notifications', [\App\Http\Controllers\Api\NotificationController::class, 'index']);
+    Route::post('/notifications/read-all', [\App\Http\Controllers\Api\NotificationController::class, 'readAll']);
+    Route::post('/notifications/read-path', [\App\Http\Controllers\Api\NotificationController::class, 'readPath']);
+    Route::post('/notifications/{id}/read', [\App\Http\Controllers\Api\NotificationController::class, 'read']);
+});

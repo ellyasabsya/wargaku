@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 import { api } from '../lib/api';
+import Pagination, { type PageMeta } from '../components/Pagination';
 import { Wallet, Plus, X, CheckCircle2, Clock, Search, Banknote } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Keuangan() {
   const [bills, setBills] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<PageMeta | null>(null);
+  const [summary, setSummary] = useState({ paid_total: 0, unpaid_total: 0, paid_count: 0, unpaid_count: 0 });
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
   
@@ -14,8 +18,12 @@ export default function Keuangan() {
 
   const fetchBills = async () => {
     try {
-      const res = await api.get('/dues');
-      setBills(res.data);
+      const res = await api.get('/dues', { params: { page } });
+      const list = res.data.data || [];
+      if (list.length === 0 && page > 1) { setPage(page - 1); return; }
+      setBills(list);
+      setMeta(res.data.meta);
+      if (res.data.summary) setSummary(res.data.summary);
     } catch (error) {
       console.error('Gagal mengambil data iuran', error);
     }
@@ -23,7 +31,7 @@ export default function Keuangan() {
 
   useEffect(() => {
     fetchBills();
-  }, []);
+  }, [page]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,8 +58,8 @@ export default function Keuangan() {
   };
 
   // Hitung total untuk grafik
-  const totalPaid = bills.filter(b => b.status === 'paid').reduce((sum, b) => sum + Number(b.amount), 0);
-  const totalUnpaid = bills.filter(b => b.status === 'unpaid').reduce((sum, b) => sum + Number(b.amount), 0);
+  const totalPaid = summary.paid_total;
+  const totalUnpaid = summary.unpaid_total;
   
   const chartData = [
     { name: 'Pemasukan (Lunas)', total: totalPaid, fill: '#10b981' },
@@ -90,11 +98,11 @@ export default function Keuangan() {
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
               <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider mb-1">Lunas</p>
-              <h3 className="text-2xl font-bold text-slate-800 dark:text-white">{bills.filter(b => b.status === 'paid').length} <span className="text-xs font-normal text-slate-400">KK</span></h3>
+              <h3 className="text-2xl font-bold text-slate-800 dark:text-white">{summary.paid_count} <span className="text-xs font-normal text-slate-400">KK</span></h3>
             </div>
             <div className="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
               <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider mb-1">Belum Bayar</p>
-              <h3 className="text-2xl font-bold text-slate-800 dark:text-white">{bills.filter(b => b.status === 'unpaid').length} <span className="text-xs font-normal text-slate-400">KK</span></h3>
+              <h3 className="text-2xl font-bold text-slate-800 dark:text-white">{summary.unpaid_count} <span className="text-xs font-normal text-slate-400">KK</span></h3>
             </div>
           </div>
         </div>
@@ -180,6 +188,7 @@ export default function Keuangan() {
             </tbody>
           </table>
         </div>
+        <div className="px-4 pb-4"><Pagination meta={meta} onChange={setPage} /></div>
       </div>
 
       {/* Modal Buat Tagihan (Sama seperti sebelumnya) */}

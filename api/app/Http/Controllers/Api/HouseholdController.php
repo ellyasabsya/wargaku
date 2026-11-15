@@ -9,9 +9,9 @@ use Illuminate\Http\Request;
 
 class HouseholdController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Household::latest()->get());
+        return \App\Support\Paged::respond(Household::latest(), $request);
     }
 
     public function store(Request $request)

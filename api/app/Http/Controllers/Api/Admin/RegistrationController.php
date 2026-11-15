@@ -17,75 +17,52 @@ class RegistrationController extends Controller
 {
     public function index(Request $request)
     {
-        $items = Registration::with('plan')
-            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
-            ->latest()
-            ->get();
+        $status = (string) $request->query('status', 'all');
 
-        return response()->json($items);
+        $page = Registration::with(['plan', 'payments'])
+            ->when($status !== 'all' && $status !== '', fn ($q) => $q->where('status', $status))
+            ->latest()
+            ->paginate(10);
+
+        return response()->json([
+            'data' => $page->items(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+                'from' => $page->firstItem(),
+                'to' => $page->lastItem(),
+            ],
+            'counts' => [
+                'all' => Registration::count(),
+                'pending' => Registration::where('status', 'pending')->count(),
+                'approved' => Registration::where('status', 'approved')->count(),
+                'rejected' => Registration::where('status', 'rejected')->count(),
+            ],
+        ]);
     }
 
     public function approve(Request $request, Registration $registration)
     {
-        $request->validate(['admin_notes' => 'nullable|string']);
+        $request->validate(['admin_notes' => 'nullable|string', 'starts_at' => 'nullable|date']);
 
-        if ($registration->status !== 'pending') {
-            return response()->json(['message' => 'Pendaftaran ini sudah diproses.'], 422);
+        if (! $request->boolean('force') && ! $registration->payments()->where('status', 'paid')->exists()) {
+            return response()->json(['message' => 'Pembayaran belum lunas. Konfirmasi lunas dulu, atau setujui tanpa pembayaran.'], 422);
         }
 
-        if (User::where('email', $registration->email)->exists()) {
-            return response()->json(['message' => 'Email pendaftar sudah dipakai akun lain.'], 422);
+        try {
+            $r = app(\App\Services\RegistrationApprover::class)
+                ->approve($registration, $request->input('starts_at'), $request->input('admin_notes'));
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
-
-        $plan = $registration->plan
-            ?? Plan::where('is_active', true)->orderBy('sort_order')->orderBy('id')->first();
-
-        if (! $plan) {
-            return response()->json(['message' => 'Belum ada paket aktif. Buat paket terlebih dahulu.'], 422);
-        }
-
-        $password = Str::random(10);
-
-        DB::transaction(function () use ($registration, $request, $password, $plan) {
-            $tenant = Tenant::create([
-                'name' => $registration->organization_name,
-                'slug' => $this->uniqueSlug($registration->organization_name),
-                'status' => 'active',
-            ]);
-
-            $user = User::create([
-                'tenant_id' => $tenant->id,
-                'name' => $registration->contact_name,
-                'email' => $registration->email,
-                'password' => $password,
-            ]);
-
-            Role::firstOrCreate(['name' => 'pengurus']);
-            $user->assignRole('pengurus');
-
-            Subscription::create([
-                'tenant_id' => $tenant->id,
-                'plan_id' => $plan->id,
-                'status' => 'active',
-                'starts_at' => now(),
-                'ends_at' => null,
-            ]);
-
-            $registration->update([
-                'plan_id' => $plan->id,
-                'status' => 'approved',
-                'tenant_id' => $tenant->id,
-                'admin_notes' => $request->input('admin_notes'),
-                'processed_at' => now(),
-            ]);
-        });
 
         return response()->json([
-            'registration' => $registration->fresh('plan'),
-            'credentials' => [
-                'email' => $registration->email,
-                'password' => $password,
-            ],
+            'email_sent' => $r['email_sent'],
+            'plan_name' => $r['plan']->name,
+            'login_url' => rtrim((string) env('FRONTEND_URL', config('app.url')), '/') . '/login',
+            'registration' => $r['registration'],
+            'credentials' => ['email' => $r['registration']->email, 'password' => $r['password']],
         ]);
     }
 

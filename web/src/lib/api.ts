@@ -16,3 +16,18 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Langganan berakhir: arahkan ke halaman perpanjangan
+api.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    if (
+      error.response?.status === 402 &&
+      error.response?.data?.code === 'subscription_expired' &&
+      !window.location.pathname.startsWith('/langganan')
+    ) {
+      window.location.href = '/langganan';
+    }
+    return Promise.reject(error);
+  }
+);

@@ -8,10 +8,16 @@ use Illuminate\Http\Request;
 
 class DueController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Ambil tagihan beserta data user
-        return response()->json(DueBill::with('user')->latest()->get());
+        return \App\Support\Paged::respond(DueBill::with('user')->latest(), $request, fn () => [
+            'summary' => [
+                'paid_total' => (int) DueBill::where('status', 'paid')->sum('amount'),
+                'unpaid_total' => (int) DueBill::where('status', 'unpaid')->sum('amount'),
+                'paid_count' => DueBill::where('status', 'paid')->count(),
+                'unpaid_count' => DueBill::where('status', 'unpaid')->count(),
+            ],
+        ]);
     }
 
     public function store(Request $request)

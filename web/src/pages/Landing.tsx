@@ -63,8 +63,7 @@ export default function Landing() {
       <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/80">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
           <Link to="/" className="flex items-center gap-2.5" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-800 text-white"><ShieldCheck size={20} /></span>
-            <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white" style={display}>Wargaku</span>
+            <img src="/brand/logo.png" alt="Wargaku" className="h-10 w-auto dark:brightness-0 dark:invert" />
           </Link>
           <nav className="hidden items-center gap-8 md:flex">
             {nav.map(([t, h]) => (

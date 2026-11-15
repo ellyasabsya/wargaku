@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../lib/api';
+import Pagination, { type PageMeta } from '../components/Pagination';
 import { Plus, X, UserPlus, ShieldCheck, UploadCloud, ScanLine, CheckCircle2 } from 'lucide-react';
 
 export default function DataWarga() {
   const [households, setHouseholds] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<PageMeta | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
   
@@ -19,8 +22,11 @@ export default function DataWarga() {
 
   const fetchData = async () => {
     try {
-      const res = await api.get('/households');
-      setHouseholds(res.data);
+      const res = await api.get('/households', { params: { page } });
+      const list = res.data.data || [];
+      if (list.length === 0 && page > 1) { setPage(page - 1); return; }
+      setHouseholds(list);
+      setMeta(res.data.meta);
     } catch (error) {
       console.error('Gagal mengambil data', error);
     }
@@ -28,7 +34,7 @@ export default function DataWarga() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [page]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,6 +167,7 @@ export default function DataWarga() {
             </tbody>
           </table>
         </div>
+        <div className="px-4 pb-4"><Pagination meta={meta} onChange={setPage} /></div>
       </div>
 
       {/* MODAL SCANNER AI */}

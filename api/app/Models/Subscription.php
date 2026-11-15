@@ -22,4 +22,32 @@ class Subscription extends Model
     {
         return $this->belongsTo(Tenant::class);
     }
+
+    // Aktif sampai akhir hari tanggal berakhir
+    public function isExpired(): bool
+    {
+        return $this->ends_at && $this->ends_at->copy()->endOfDay()->isPast();
+    }
+
+    public function nextEnd()
+    {
+        $period = $this->plan?->billing_period;
+        if (! in_array($period, ['monthly', 'yearly'], true)) {
+            return null;
+        }
+        $base = ($this->ends_at && ! $this->isExpired()) ? $this->ends_at->copy() : now();
+
+        return $period === 'monthly' ? $base->addMonth() : $base->addYear();
+    }
+
+    public function extendOnePeriod(): bool
+    {
+        $end = $this->nextEnd();
+        if (! $end) {
+            return false;
+        }
+        $this->update(['ends_at' => $end, 'status' => 'active']);
+
+        return true;
+    }
 }

@@ -10,9 +10,9 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class LetterController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(LetterRequest::with('user')->latest()->get());
+        return \App\Support\Paged::respond(LetterRequest::with('user')->latest(), $request);
     }
 
     public function store(Request $request)

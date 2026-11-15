@@ -30,7 +30,7 @@ class ProfileController extends Controller
     {
         $request->validate([
             'current_password' => 'required',
-            'new_password' => 'required|min:6|confirmed',
+            'new_password' => 'required|min:8|confirmed',
         ]);
 
         $user = $request->user();
@@ -41,10 +41,11 @@ class ProfileController extends Controller
             ]);
         }
 
-        $user->update([
-            'password' => Hash::make($request->new_password)
-        ]);
+        $user->forceFill([
+            'password' => Hash::make($request->new_password),
+            'must_change_password' => false,
+        ])->save();
 
-        return response()->json(['message' => 'Password berhasil diubah']);
+        return response()->json(['message' => 'Password berhasil diubah', 'user' => $user->fresh()]);
     }
 }

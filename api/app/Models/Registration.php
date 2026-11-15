@@ -8,7 +8,12 @@ class Registration extends Model
 {
     protected $fillable = [
         'plan_id', 'tenant_id', 'organization_name', 'rt_number', 'rw_number',
-        'address', 'contact_name', 'email', 'phone', 'status',
+        'address',
+        'village',
+        'district',
+        'city',
+        'province',
+        'postal_code', 'contact_name', 'email', 'phone', 'status',
         'admin_notes', 'processed_at',
     ];
 
@@ -25,5 +30,19 @@ class Registration extends Model
     public function tenant()
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function ($registration) {
+            if (empty($registration->public_token)) {
+                $registration->public_token = \Illuminate\Support\Str::random(40);
+            }
+        });
     }
 }

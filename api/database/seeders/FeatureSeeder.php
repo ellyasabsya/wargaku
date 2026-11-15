@@ -2,73 +2,34 @@
 
 namespace Database\Seeders;
 
-use App\Models\Feature;
-use App\Models\Plan;
-use App\Models\Subscription;
-use App\Models\Tenant;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class FeatureSeeder extends Seeder
 {
     public function run(): void
     {
-        $catalog = [
-            ['key' => 'dashboard', 'label' => 'Dashboard ringkasan RT', 'limit_unit' => null, 'limit_label' => null, 'sort_order' => 1],
-            ['key' => 'warga', 'label' => 'Pendataan warga dan keluarga', 'limit_unit' => 'total', 'limit_label' => 'KK', 'sort_order' => 2],
-            ['key' => 'ocr_kk', 'label' => 'Scan KK otomatis (OCR)', 'limit_unit' => 'bulanan', 'limit_label' => 'scan', 'sort_order' => 3],
-            ['key' => 'surat', 'label' => 'Administrasi surat menyurat', 'limit_unit' => 'bulanan', 'limit_label' => 'surat', 'sort_order' => 4],
-            ['key' => 'surat_pdf', 'label' => 'Cetak surat ke PDF', 'limit_unit' => null, 'limit_label' => null, 'sort_order' => 5],
-            ['key' => 'keuangan', 'label' => 'Iuran dan kas lingkungan', 'limit_unit' => null, 'limit_label' => null, 'sort_order' => 6],
+        $features = [
+            ['dashboard',  'Dashboard ringkasan',            null,      null,                 1],
+            ['warga',      'Data warga & kartu keluarga',    null,      null,                 2],
+            ['surat',      'Pengajuan & persetujuan surat',  null,      null,                 3],
+            ['surat_pdf',  'Surat PDF siap cetak',           null,      null,                 4],
+            ['keuangan',   'Tagihan iuran dan kas RT',       null,      null,                 5],
+            ['ocr_kk',     'Scan KK otomatis (OCR)',     'bulanan', 'KK',               6],
         ];
 
-        $ids = [];
-        foreach ($catalog as $row) {
-            $ids[$row['key']] = Feature::updateOrCreate(['key' => $row['key']], $row)->id;
-        }
-
-        $basic = Plan::where('slug', 'basic')->first();
-        $pro = Plan::where('slug', 'professional')->first();
-
-        if ($basic) {
-            $basic->features()->sync([
-                $ids['dashboard'] => ['quota' => null],
-                $ids['warga'] => ['quota' => 50],
-                $ids['surat'] => ['quota' => 20],
-                $ids['surat_pdf'] => ['quota' => null],
-                $ids['keuangan'] => ['quota' => null],
-            ]);
-            $basic->update(['highlights' => ['Panduan penggunaan standar']]);
-        }
-
-        if ($pro) {
-            $pro->features()->sync([
-                $ids['dashboard'] => ['quota' => null],
-                $ids['warga'] => ['quota' => null],
-                $ids['ocr_kk'] => ['quota' => 30],
-                $ids['surat'] => ['quota' => null],
-                $ids['surat_pdf'] => ['quota' => null],
-                $ids['keuangan'] => ['quota' => null],
-            ]);
-            $pro->update(['highlights' => [
-                'Pendampingan setup awal organisasi RT',
-                'Bantuan migrasi data warga dari Excel saat onboarding',
-                'Pelatihan online awal untuk pengurus',
-                'Dukungan bantuan dengan prioritas',
-                'Konsultasi penggunaan pada masa awal',
-            ]]);
-        }
-
-        if ($pro) {
-            foreach (Tenant::all() as $tenant) {
-                if (! Subscription::where('tenant_id', $tenant->id)->exists()) {
-                    Subscription::create([
-                        'tenant_id' => $tenant->id,
-                        'plan_id' => $pro->id,
-                        'status' => 'active',
-                        'starts_at' => now(),
-                    ]);
-                }
-            }
+        foreach ($features as [$key, $label, $unit, $unitLabel, $order]) {
+            DB::table('features')->updateOrInsert(
+                ['key' => $key],
+                [
+                    'label' => $label,
+                    'limit_unit' => $unit,
+                    'limit_label' => $unitLabel,
+                    'sort_order' => $order,
+                    'updated_at' => now(),
+                    'created_at' => now(),
+                ]
+            );
         }
     }
 }

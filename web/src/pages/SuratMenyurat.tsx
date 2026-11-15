@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import { api } from '../lib/api';
+import Pagination, { type PageMeta } from '../components/Pagination';
 import { FileText, Plus, X, CheckCircle2, Clock, XCircle, Search, Check, XOctagon, Download } from 'lucide-react';
 
 export default function SuratMenyurat() {
   const [letters, setLetters] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<PageMeta | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
   
@@ -18,8 +21,11 @@ export default function SuratMenyurat() {
 
   const fetchLetters = async () => {
     try {
-      const res = await api.get('/letters');
-      setLetters(res.data);
+      const res = await api.get('/letters', { params: { page } });
+      const list = res.data.data || [];
+      if (list.length === 0 && page > 1) { setPage(page - 1); return; }
+      setLetters(list);
+      setMeta(res.data.meta);
     } catch (error) {
       console.error('Gagal mengambil data surat', error);
     }
@@ -27,7 +33,7 @@ export default function SuratMenyurat() {
 
   useEffect(() => {
     fetchLetters();
-  }, []);
+  }, [page]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,6 +208,7 @@ export default function SuratMenyurat() {
             </tbody>
           </table>
         </div>
+        <div className="px-4 pb-4"><Pagination meta={meta} onChange={setPage} /></div>
       </div>
 
       {/* MODAL FORM PENGAJUAN */}
