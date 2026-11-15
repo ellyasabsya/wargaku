@@ -48,6 +48,8 @@ class LetterRenderer
             . 'table.fields td{padding:2px 6px;vertical-align:top}'
             . '.sign{margin-left:55%;width:45%;text-align:center;margin-top:24px}'
             . '.sign-space{height:70px}.sign-name{font-weight:bold;text-decoration:underline}'
+            . 'table.sign2{width:100%;margin-top:24px;border-collapse:collapse}'
+            . 'table.sign2 td{width:50%;text-align:center;vertical-align:top;padding:0 8px}'
             . '.foot{position:fixed;bottom:0;left:0;right:0;font-size:8pt;color:#444;text-align:center}'
             . '</style></head><body>' . $body . '<div class="foot">' . e($foot) . '</div></body></html>';
     }
@@ -131,8 +133,15 @@ class LetterRenderer
 
     private function signature(Tenant $t, string $tanggal): string
     {
-        return '<div class="sign"><div>' . e(($t->city ? $t->city . ', ' : '') . $tanggal) . '</div>'
-            . '<div>' . e($t->signer_title ?: 'Pengurus RT') . '</div><div class="sign-space"></div>'
-            . '<div class="sign-name">' . e($t->signer_name ?: '..........') . '</div></div>';
+        $rwTitle = $t->rw_signer_title ?: 'Ketua RW ' . ($t->rw_number ?: '');
+        $rtTitle = $t->signer_title ?: 'Ketua RT ' . ($t->rt_number ?: '');
+        $place = ($t->city ? $t->city . ', ' : '') . $tanggal;
+
+        return '<table class="sign2"><tr>'
+            . '<td><div>Mengetahui,</div><div>' . e(trim($rwTitle)) . '</div><div class="sign-space"></div>'
+            . '<div class="sign-name">' . e($t->rw_signer_name ?: '..........') . '</div></td>'
+            . '<td><div>' . e($place) . '</div><div>' . e(trim($rtTitle)) . '</div><div class="sign-space"></div>'
+            . '<div class="sign-name">' . e($t->signer_name ?: '..........') . '</div></td>'
+            . '</tr></table>';
     }
 }

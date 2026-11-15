@@ -23,6 +23,8 @@ class Tenant extends Model
         'postal_code',
         'signer_name',
         'signer_title',
+        'rw_signer_name',
+        'rw_signer_title',
     ];
 
     public function units()

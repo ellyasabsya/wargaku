@@ -238,4 +238,21 @@ class LetterApprovalTest extends TestCase
         $this->assertStringContainsString('Nomor 001/RT03/RW05/XI/2026', $html);
         $this->assertStringNotContainsString('PALSU/999', $html);
     }
+
+    public function test_pdf_has_both_rt_and_rw_signature(): void
+    {
+        $user = $this->makeUser('pengurus', 'a');
+        $tenant = Tenant::find($user->tenant_id);
+        $tenant->update(['rw_signer_name' => 'Pak RW', 'rw_signer_title' => 'Ketua RW 05']);
+
+        $s = $this->makeSubmission($user);
+        $version = LetterTemplateVersion::withoutGlobalScope('tenant')->find($s->letter_template_version_id);
+
+        $html = app(LetterRenderer::class)->html($s, $version, $tenant->fresh(), '001/RT03/RW05/XI/2026', 'ABC123', now());
+
+        $this->assertStringContainsString('Ketua RW 05', $html);
+        $this->assertStringContainsString('Pak RW', $html);
+        $this->assertStringContainsString('Ketua RT', $html);
+        $this->assertStringContainsString('Pak Ketua', $html);
+    }
 }
