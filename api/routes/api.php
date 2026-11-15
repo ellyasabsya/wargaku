@@ -23,6 +23,9 @@ Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\En
 
     Route::get('/dashboard', [DashboardController::class, 'summary'])->middleware(\App\Http\Middleware\EnsureFeature::class.':dashboard');
         Route::middleware(\App\Http\Middleware\EnsurePengurus::class)->group(function () {
+        Route::get('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'show']);
+        Route::post('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'store']);
+        Route::delete('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'destroy']);
         Route::apiResource('households', HouseholdController::class)
             ->only(['index', 'store'])
             ->middleware(\App\Http\Middleware\EnsureFeature::class.':warga');
