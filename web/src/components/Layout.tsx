@@ -81,6 +81,7 @@ export default function Layout() {
       { path: '/dashboard', name: 'Dashboard', icon: LayoutDashboard },
       { path: '/warga', name: 'Data Warga', icon: Users },
       { path: '/surat', name: 'Surat Menyurat', icon: FileText },
+      { path: '/surat-online/pengajuan', name: 'Pengajuan Online', icon: FileText },
       { path: '/surat-online/kop', name: 'Kop & Penandatangan', icon: FileText },
       { path: '/keuangan', name: 'Iuran & Kas', icon: Wallet },
     ]),
@@ -90,6 +91,7 @@ export default function Layout() {
 
   const featureByPath: Record<string, string> = {
     '/surat-online/kop': 'surat_template',
+    '/surat-online/pengajuan': 'surat_template',
     '/dashboard': 'dashboard',
     '/warga': 'warga',
     '/surat': 'surat',

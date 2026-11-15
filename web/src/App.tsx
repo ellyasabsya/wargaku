@@ -19,6 +19,8 @@ import StatusPembayaran from './pages/StatusPembayaran';
 import AdminSubscriptions from './pages/admin/AdminSubscriptions';
 import Langganan from './pages/Langganan';
 import KopSurat from './pages/surat/KopSurat';
+import PengajuanList from './pages/surat/PengajuanList';
+import PengajuanDetail from './pages/surat/PengajuanDetail';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const token = localStorage.getItem('token');
@@ -51,6 +53,8 @@ function App() {
           <Route path="/warga" element={<DataWarga />} />
           <Route path="/surat" element={<SuratMenyurat />} />
           <Route path="/surat-online/kop" element={<KopSurat />} />
+          <Route path="/surat-online/pengajuan" element={<PengajuanList />} />
+          <Route path="/surat-online/pengajuan/:id" element={<PengajuanDetail />} />
           <Route path="/keuangan" element={<Keuangan />} />
           <Route path="/profil" element={<Profil />} />
           <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
