@@ -62,6 +62,15 @@ class LetterApprovalController extends Controller
 
         LetterSubmission::findOrFail($id); // 404 untuk RT lain
         $tenant = Tenant::findOrFail($request->user()->tenant_id);
+
+        // Surat resmi tidak boleh terbit dengan tanda tangan kosong.
+        $missing = array_values(array_filter(LetterheadController::REQUIRED, fn ($f) => blank($tenant->{$f})));
+        if ($missing) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'letterhead' => ['Lengkapi data kop dan penandatangan RT/RW dulu: ' . implode(', ', $missing)],
+            ]);
+        }
+
         $path = null;
 
         try {

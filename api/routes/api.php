@@ -43,6 +43,8 @@ Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\En
             Route::post('/letter-submissions/{id}/approve', [\App\Http\Controllers\Api\LetterApprovalController::class, 'approve'])->whereNumber('id');
             Route::get('/letter-submissions/{id}/pdf', [\App\Http\Controllers\Api\LetterApprovalController::class, 'pdf'])->whereNumber('id');
         });
+        Route::get('/letterhead', [\App\Http\Controllers\Api\LetterheadController::class, 'show']);
+        Route::put('/letterhead', [\App\Http\Controllers\Api\LetterheadController::class, 'update']);
         Route::get('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'show']);
         Route::post('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'store']);
         Route::delete('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'destroy']);

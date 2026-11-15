@@ -38,6 +38,7 @@ class LetterApprovalTest extends TestCase
             'name' => 'RT ' . $suffix, 'slug' => 'rt-' . $suffix, 'status' => 'active',
             'rt_number' => '03', 'rw_number' => '05', 'village' => 'Kelurahan Uji',
             'city' => 'Jakarta', 'signer_name' => 'Pak Ketua', 'signer_title' => 'Ketua RT',
+            'address' => 'Jl. Uji 1', 'rw_signer_name' => 'Pak RW', 'rw_signer_title' => 'Ketua RW 05',
         ]);
         $user = User::create([
             'tenant_id' => $tenant->id,
@@ -254,5 +255,17 @@ class LetterApprovalTest extends TestCase
         $this->assertStringContainsString('Pak RW', $html);
         $this->assertStringContainsString('Ketua RT', $html);
         $this->assertStringContainsString('Pak Ketua', $html);
+    }
+
+    public function test_approve_blocked_when_signers_missing(): void
+    {
+        $user = $this->makeUser('pengurus', 'a');
+        Tenant::find($user->tenant_id)->update(['rw_signer_name' => null]);
+        $s = $this->makeSubmission($user);
+
+        Sanctum::actingAs($user);
+        $this->postJson("/api/letter-submissions/{$s->id}/approve")->assertStatus(422);
+
+        $this->assertSame('diproses', LetterSubmission::withoutGlobalScope('tenant')->find($s->id)->status);
     }
 }
