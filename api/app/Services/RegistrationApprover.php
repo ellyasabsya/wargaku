@@ -45,6 +45,14 @@ class RegistrationApprover
                 'name' => $registration->organization_name,
                 'slug' => $this->uniqueSlug($registration->organization_name),
                 'status' => 'active',
+                'rt_number' => $registration->rt_number,
+                'rw_number' => $registration->rw_number,
+                'address' => $registration->address,
+                'village' => $registration->village,
+                'district' => $registration->district,
+                'city' => $registration->city,
+                'province' => $registration->province,
+                'postal_code' => $registration->postal_code,
             ]);
 
             $user = User::create([

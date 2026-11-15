@@ -13,6 +13,16 @@ class Tenant extends Model
         'name',
         'slug',
         'status',
+        'rt_number',
+        'rw_number',
+        'address',
+        'village',
+        'district',
+        'city',
+        'province',
+        'postal_code',
+        'signer_name',
+        'signer_title',
     ];
 
     public function units()
