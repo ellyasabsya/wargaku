@@ -39,6 +39,10 @@ Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\En
             Route::get('/letter-submissions/{id}/files/{fileId}', [\App\Http\Controllers\Api\LetterSubmissionController::class, 'file'])->whereNumber(['id', 'fileId']);
             Route::post('/letter-submissions/{id}/save-resident', [\App\Http\Controllers\Api\LetterSubmissionController::class, 'saveResident'])->whereNumber('id');
         });
+        Route::middleware(\App\Http\Middleware\EnsureFeature::class.':surat_template')->group(function () {
+            Route::post('/letter-submissions/{id}/approve', [\App\Http\Controllers\Api\LetterApprovalController::class, 'approve'])->whereNumber('id');
+            Route::get('/letter-submissions/{id}/pdf', [\App\Http\Controllers\Api\LetterApprovalController::class, 'pdf'])->whereNumber('id');
+        });
         Route::get('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'show']);
         Route::post('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'store']);
         Route::delete('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'destroy']);
@@ -150,3 +154,9 @@ Route::post('/public/surat/{token}/submit', [\App\Http\Controllers\Api\PublicLet
     ->middleware('throttle:10,1');
 Route::get('/public/surat-status/{publicToken}', [\App\Http\Controllers\Api\PublicLetterController::class, 'status'])
     ->middleware('throttle:60,1');
+
+// Unduh surat terbit (butuh NIK) dan verifikasi keaslian, tanpa login.
+Route::post('/public/surat-status/{publicToken}/download', [\App\Http\Controllers\Api\PublicLetterDocumentController::class, 'download'])
+    ->middleware('throttle:20,1');
+Route::get('/public/verifikasi/{code}', [\App\Http\Controllers\Api\PublicLetterDocumentController::class, 'verify'])
+    ->middleware('throttle:30,1');

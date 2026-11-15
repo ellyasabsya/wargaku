@@ -12,14 +12,15 @@ class LetterSubmission extends Model
     protected $fillable = [
         'tenant_id', 'letter_template_id', 'letter_template_version_id', 'submission_number',
         'public_token', 'status', 'data', 'nik', 'applicant_name', 'review_note',
-        'resident_id', 'submitted_ip',
+        'resident_id', 'submitted_ip', 'letter_number', 'verification_code',
+        'approved_at', 'approved_by', 'pdf_path',
     ];
 
-    protected $hidden = ['public_token', 'submitted_ip'];
+    protected $hidden = ['public_token', 'submitted_ip', 'pdf_path'];
 
     protected function casts(): array
     {
-        return ['data' => 'array'];
+        return ['data' => 'array', 'approved_at' => 'datetime'];
     }
 
     public function files()
