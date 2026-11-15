@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000/api', // Alamat API Laravel Anda
+  baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api', // Ubah lewat web/.env (VITE_API_URL)
   headers: {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
