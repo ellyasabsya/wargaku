@@ -23,6 +23,15 @@ Route::middleware(['auth:sanctum', ResolveTenant::class, \App\Http\Middleware\En
 
     Route::get('/dashboard', [DashboardController::class, 'summary'])->middleware(\App\Http\Middleware\EnsureFeature::class.':dashboard');
         Route::middleware(\App\Http\Middleware\EnsurePengurus::class)->group(function () {
+        Route::middleware(\App\Http\Middleware\EnsureFeature::class.':surat_template')->group(function () {
+            Route::get('/letter-templates', [\App\Http\Controllers\Api\LetterTemplateController::class, 'index']);
+            Route::post('/letter-templates', [\App\Http\Controllers\Api\LetterTemplateController::class, 'store']);
+            Route::get('/letter-templates/{id}', [\App\Http\Controllers\Api\LetterTemplateController::class, 'show'])->whereNumber('id');
+            Route::post('/letter-templates/{id}/versions', [\App\Http\Controllers\Api\LetterTemplateController::class, 'storeVersion'])->whereNumber('id');
+            Route::put('/letter-templates/{id}/versions/{versionId}', [\App\Http\Controllers\Api\LetterTemplateController::class, 'updateVersion'])->whereNumber(['id', 'versionId']);
+            Route::post('/letter-templates/{id}/versions/{versionId}/approve', [\App\Http\Controllers\Api\LetterTemplateController::class, 'approveVersion'])->whereNumber(['id', 'versionId']);
+            Route::post('/letter-templates/{id}/archive', [\App\Http\Controllers\Api\LetterTemplateController::class, 'archive'])->whereNumber('id');
+        });
         Route::get('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'show']);
         Route::post('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'store']);
         Route::delete('/letter-invite', [\App\Http\Controllers\Api\TenantInviteController::class, 'destroy']);
