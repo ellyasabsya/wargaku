@@ -36,13 +36,19 @@ class LetterApprovalController extends Controller
         $next = $row->last_number + 1;
         DB::table('letter_counters')->where($key)->update(['last_number' => $next, 'updated_at' => $now]);
 
+        return $this->formatNumber($tenant, $version, $now, (int) $next);
+    }
+
+    private function formatNumber(Tenant $tenant, LetterTemplateVersion $version, Carbon $now, int $n): string
+    {
         $format = $version->number_format ?: '{no}/RT{rt}/RW{rw}/{bulan_romawi}/{tahun}';
 
         return strtr($format, [
-            '{no}' => str_pad((string) $next, 3, '0', STR_PAD_LEFT),
+            '{no}' => str_pad((string) $n, 3, '0', STR_PAD_LEFT),
             '{rt}' => $tenant->rt_number ?: '-',
             '{rw}' => $tenant->rw_number ?: '-',
             '{bulan_romawi}' => self::ROMAN[$now->month],
+            '{bulan}' => $now->format('m'),
             '{tahun}' => (string) $now->year,
         ]);
     }
@@ -117,6 +123,32 @@ class LetterApprovalController extends Controller
         }
 
         return response()->json($submission->fresh());
+    }
+
+    // Pratinjau surat sebelum terbit: dirender dengan renderer yang sama, tidak disimpan,
+    // dan tidak memakai nomor urut (nomor di pratinjau hanya perkiraan).
+    public function preview(Request $request, int $id, LetterRenderer $renderer)
+    {
+        $this->guard($request);
+
+        $s = LetterSubmission::findOrFail($id);
+        abort_unless($s->status === 'diproses', 409, 'Pratinjau hanya tersedia untuk pengajuan berstatus diproses.');
+
+        $tenant = Tenant::findOrFail($request->user()->tenant_id);
+        $version = LetterTemplateVersion::findOrFail($s->letter_template_version_id);
+        $now = now();
+
+        $last = (int) DB::table('letter_counters')
+            ->where(['tenant_id' => $tenant->id, 'year' => $now->year])
+            ->value('last_number');
+        $number = $this->formatNumber($tenant, $version, $now, $last + 1);
+
+        return response($renderer->pdf($s, $version, $tenant, $number, 'PRATINJAU', $now), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="pratinjau-' . $s->submission_number . '.pdf"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function pdf(Request $request, int $id)

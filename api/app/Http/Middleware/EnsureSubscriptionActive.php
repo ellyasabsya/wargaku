@@ -20,12 +20,11 @@ class EnsureSubscriptionActive
             return $next($request);
         }
 
-        $sub = Subscription::where('tenant_id', $user->tenant_id)->where('status', 'active')->latest('id')->first();
-
-        if ($sub && $sub->isExpired()) {
+        // Langganan habis: boleh melihat dan mengunduh, tidak boleh mengubah data
+        if (! $request->isMethodSafe() && Subscription::tenantExpired((int) $user->tenant_id)) {
             return response()->json([
                 'code' => 'subscription_expired',
-                'message' => 'Langganan telah berakhir. Silakan perpanjang untuk melanjutkan.',
+                'message' => 'Langganan telah berakhir. Data tetap bisa dilihat dan diunduh, tetapi tidak bisa ditambah atau diubah sebelum diperpanjang.',
             ], 402);
         }
 

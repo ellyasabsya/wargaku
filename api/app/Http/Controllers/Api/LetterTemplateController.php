@@ -8,6 +8,10 @@ use App\Models\LetterTemplate;
 use App\Models\LetterTemplateVersion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Validator;
+use App\Services\GeminiLetterScanner;
 use Illuminate\Validation\ValidationException;
 
 class LetterTemplateController extends Controller
@@ -85,6 +89,11 @@ class LetterTemplateController extends Controller
     {
         $this->tenantGuard($request);
 
+        // RT yang belum punya template sama sekali mendapat template standar.
+        if (! LetterTemplate::exists()) {
+            app(\App\Services\DefaultLetterTemplate::class)->ensureFor((int) $request->user()->tenant_id, $request->user()->id);
+        }
+
         return response()->json([
             'data' => LetterTemplate::with('versions:id,letter_template_id,version,status')->latest()->get(),
         ]);
@@ -110,7 +119,7 @@ class LetterTemplateController extends Controller
         $template = DB::transaction(function () use ($request, $data) {
             $template = LetterTemplate::create([
                 'name' => $data['name'],
-                'letter_type' => $data['letter_type'] ?? null,
+                'letter_type' => in_array($data['letter_type'] ?? null, LetterTemplate::BUILTIN_TYPES, true) ? null : ($data['letter_type'] ?? null),
                 'status' => 'draft',
             ]);
 
@@ -211,6 +220,143 @@ class LetterTemplateController extends Controller
         });
 
         return response()->json($template->fresh('versions'));
+    }
+
+    public function scan(Request $request, GeminiLetterScanner $scanner)
+    {
+        $this->tenantGuard($request);
+
+        $tenantId = (int) $request->user()->tenant_id;
+        $entitlements = app(\App\Services\EntitlementService::class);
+
+        // Reservasi dulu; menolak bila paket tidak memuat fitur atau kuota bulan ini habis.
+                // Scan ulang dengan nomor yang sama (misalnya setelah halaman dimuat ulang) memakai hasil
+        // yang sudah ada dan tidak memotong kuota lagi.
+        $scanId = preg_replace('/[^A-Za-z0-9_-]/', '', substr((string) $request->input('scan_id', ''), 0, 64));
+        $kunciHasil = $scanId !== '' ? 'scan-hasil:surat:' . (int) $request->user()->tenant_id . ':' . $scanId : null;
+        if ($kunciHasil) {
+            $tersimpan = \Illuminate\Support\Facades\Cache::get($kunciHasil);
+            if ($tersimpan) {
+                return response()->json($tersimpan);
+            }
+            if (! \Illuminate\Support\Facades\Cache::add($kunciHasil . ':proses', 1, 150)) {
+                return response()->json(['message' => 'Scan sedang diproses.', 'status' => 'processing'], 202);
+            }
+            register_shutdown_function(fn () => \Illuminate\Support\Facades\Cache::forget($kunciHasil . ':proses'));
+        }
+
+        $quota = $entitlements->reserveUse($tenantId, 'scan_template');
+
+        try {
+            $response = $this->runScan($request, $scanner);
+        } catch (\Throwable $e) {
+            $entitlements->releaseUse($tenantId, 'scan_template');
+            throw $e;
+        }
+
+        // Scan yang gagal atau ditolak tidak memakan kuota.
+        if ($response->getStatusCode() >= 400) {
+            $entitlements->releaseUse($tenantId, 'scan_template');
+
+            return $response;
+        }
+
+        $payload = $response->getData(true);
+        $payload['quota'] = $quota;
+        if ($kunciHasil) {
+            \Illuminate\Support\Facades\Cache::put($kunciHasil, $payload, 3600);
+        }
+
+        return response()->json($payload);
+    }
+
+    private function runScan(Request $request, GeminiLetterScanner $scanner)
+    {
+        $this->tenantGuard($request);
+        $request->validate(['file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120']);
+
+        $limiterKey = 'scan-template:' . $request->user()->tenant_id;
+        if (RateLimiter::tooManyAttempts($limiterKey, 10)) {
+            return response()->json(['message' => 'Batas scan per jam tercapai. Coba lagi nanti.'], 429);
+        }
+        RateLimiter::hit($limiterKey, 3600);
+
+        try {
+            $result = $scanner->scan($request->file('file'));
+        } catch (\Throwable $e) {
+            Log::warning('Scan template gagal: ' . $e->getMessage());
+
+            return response()->json(['message' => 'Surat tidak dapat dibaca saat ini. Coba lagi atau buat manual.'], 502);
+        }
+
+        $fields = $result['schema']['fields'] ?? [];
+        $result['schema']['fields'] = array_values(array_filter(
+            is_array($fields) ? $fields : [],
+            fn ($f) => is_array($f) && ! in_array($f['key'] ?? '', self::RESERVED, true)
+        ));
+
+        $validator = Validator::make($result, $this->versionRules());
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Hasil baca tidak sesuai aturan template. Coba foto yang lebih jelas atau buat manual.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $data = $validator->validated();
+        $this->assertChoiceOptions($data);
+
+        $known = array_merge(self::RESERVED, array_column($data['schema']['fields'], 'key'));
+        $unknown = [];
+        foreach ($data['layout']['blocks'] as $block) {
+            preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', (string) ($block['text'] ?? ''), $m);
+            foreach ($m[1] as $key) {
+                if (! in_array($key, $known, true)) {
+                    $unknown[$key] = true;
+                }
+            }
+        }
+
+        return response()->json([
+            'name' => is_string($result['name'] ?? null) ? mb_substr($result['name'], 0, 150) : null,
+            'schema' => $data['schema'],
+            'layout' => $data['layout'],
+            'warnings' => array_keys($unknown),
+        ]);
+    }
+
+    public function setActive(Request $request, int $id)
+    {
+        $this->tenantGuard($request);
+        $request->validate(['active' => 'required|boolean']);
+        $template = LetterTemplate::findOrFail($id);
+        $on = $request->boolean('active');
+        abort_if($on && ! $template->active_version_id, 422, 'Setujui template ini dulu sebelum dicentang.');
+
+        $template->update(['status' => $on ? 'active' : ($template->active_version_id ? 'archived' : 'draft')]);
+        $this->audit($request, $on ? 'template.activated' : 'template.archived', 'letter_template', $template->id);
+
+        return response()->json($template);
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        $this->tenantGuard($request);
+        $template = LetterTemplate::findOrFail($id);
+        abort_if($template->is_builtin, 403, 'Surat bawaan sistem tidak bisa dihapus.');
+        abort_if(
+            \App\Models\LetterSubmission::withoutGlobalScopes()->where('letter_template_id', $template->id)->exists(),
+            409,
+            'Surat ini sudah pernah diajukan warga, jadi tidak bisa dihapus. Hilangkan centangnya saja.'
+        );
+
+        DB::transaction(function () use ($request, $template) {
+            DB::table('letter_template_versions')->where('letter_template_id', $template->id)->delete();
+            $this->audit($request, 'template.deleted', 'letter_template', $template->id, ['name' => $template->name]);
+            $template->delete();
+        });
+
+        return response()->json(['message' => 'Surat dihapus.']);
     }
 
     public function archive(Request $request, int $id)

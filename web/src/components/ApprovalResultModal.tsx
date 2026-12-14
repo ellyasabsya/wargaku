@@ -43,7 +43,7 @@ export default function ApprovalResultModal({ data, onClose }: { data: any; onCl
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start justify-between border-b border-slate-100 p-5 dark:border-slate-800">
           <div>
-            <h3 className="flex items-center text-lg font-bold text-slate-800 dark:text-white">
+            <h3 className="flex items-center text-base font-bold text-slate-800 dark:text-white">
               <CheckCircle2 size={20} className="mr-2 text-emerald-500" /> Akun diaktifkan
             </h3>
             <p className="mt-1 text-sm text-slate-500">{reg.organization_name}</p>

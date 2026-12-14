@@ -23,6 +23,11 @@ class LetterSubmission extends Model
         return ['data' => 'array', 'approved_at' => 'datetime'];
     }
 
+    public function template()
+    {
+        return $this->belongsTo(LetterTemplate::class, 'letter_template_id');
+    }
+
     public function files()
     {
         return $this->hasMany(LetterSubmissionFile::class);

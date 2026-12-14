@@ -98,7 +98,7 @@ export default function Login() {
           <div className="relative z-10 flex items-center space-x-3 mb-10">
             <div>
               <img src="/brand/logo.png" alt="Wargaku" className="h-14 w-auto brightness-0 invert" />
-              <p className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">RT 03 / RW 05</p>
+              <p className="text-xs text-slate-400 uppercase tracking-widest font-semibold">RT 03 / RW 05</p>
             </div>
           </div>
 
@@ -164,7 +164,7 @@ export default function Login() {
                     value={email} autoComplete="off"
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-800/50 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all text-sm text-slate-800 dark:text-white" 
-                    placeholder="admin@wargaku.com"
+                    placeholder="nama@email.com"
                   />
                 </div>
               </div>
@@ -172,7 +172,7 @@ export default function Login() {
               <div>
                 <div className="flex justify-between items-center mb-1.5">
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Kata Sandi</label>
-                  <a href="#" className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline">Lupa sandi?</a>
+                  <Link to="/lupa-sandi" className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline">Lupa sandi?</Link>
                 </div>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">

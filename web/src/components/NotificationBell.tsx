@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
 import { api } from '../lib/api';
@@ -18,6 +18,7 @@ export default function NotificationBell() {
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<Item[]>([]);
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -49,6 +50,26 @@ export default function NotificationBell() {
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
+  // Jaga panel tetap di dalam layar (HP sempit): geser kalau ada sisi yang keluar.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const fit = () => {
+      const el = panelRef.current;
+      if (!el) return;
+      el.style.transform = '';
+      const r = el.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const m = 12;
+      let dx = 0;
+      if (r.left < m) dx = m - r.left;
+      else if (r.right > vw - m) dx = vw - m - r.right;
+      if (dx) el.style.transform = `translateX(${dx}px)`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
+
   const openItem = async (n: Item) => {
     setOpen(false);
     if (!n.read) {
@@ -68,14 +89,14 @@ export default function NotificationBell() {
       <button onClick={() => { setOpen(!open); if (!open) load(); }} className="relative p-2 text-slate-500 transition-colors hover:text-teal-600">
         <Bell size={20} />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <div ref={panelRef} className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
             <p className="text-sm font-bold text-slate-800 dark:text-white">Notifikasi</p>
             {unread > 0 && (
@@ -95,7 +116,7 @@ export default function NotificationBell() {
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-slate-800 dark:text-white">{n.title}</span>
                     <span className="block text-xs text-slate-500">{n.body}</span>
-                    <span className="mt-1 block text-[11px] text-slate-400">{ago(n.at)}</span>
+                    <span className="mt-1 block text-xs text-slate-400">{ago(n.at)}</span>
                   </span>
                 </button>
               ))

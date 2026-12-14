@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { toast } from '../../lib/toast';
 import { STATUS } from './status';
 import { ArrowLeft, Download, CheckCircle2, AlertTriangle, UserPlus } from 'lucide-react';
 
@@ -23,6 +24,9 @@ export default function PengajuanDetail() {
   const [households, setHouseholds] = useState<any[] | null>(null);
   const [householdId, setHouseholdId] = useState('');
   const [info, setInfo] = useState('');
+  const [view, setView] = useState<'surat' | 'isian'>('surat');
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewErr, setPreviewErr] = useState('');
 
   const load = useCallback(() => {
     api
@@ -33,9 +37,42 @@ export default function PengajuanDetail() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Pengajuan berstatus diproses langsung ditampilkan sebagai surat (dirender server, sama dengan PDF akhir).
+  const subStatus = d?.submission?.status;
+  useEffect(() => {
+    if (subStatus !== 'diproses') {
+      setPreviewUrl('');
+      return;
+    }
+    let url = '';
+    let dead = false;
+    setPreviewErr('');
+    api
+      .get(`/letter-submissions/${id}/preview`, { responseType: 'blob' })
+      .then((res) => {
+        if (dead) return;
+        url = URL.createObjectURL(res.data);
+        setPreviewUrl(url);
+      })
+      .catch(async (e) => {
+        let msg = 'Pratinjau surat gagal dimuat.';
+        try {
+          const data = e.response?.data;
+          if (data instanceof Blob) msg = JSON.parse(await data.text()).message || msg;
+        } catch { /* pakai pesan umum */ }
+        if (!dead) setPreviewErr(msg);
+      });
+    return () => {
+      dead = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id, subStatus]);
+
   const fail = (e: any) => {
     const errs = e.response?.data?.errors;
-    setError(errs ? (Object.values(errs).flat() as string[]).join(' ') : e.response?.data?.message || 'Terjadi kesalahan.');
+    const msg = errs ? (Object.values(errs).flat() as string[]).join(' ') : e.response?.data?.message || 'Terjadi kesalahan.';
+    setError(msg);
+    toast.error(msg);
   };
 
   const run = async (fn: () => Promise<any>, okMsg = '') => {
@@ -45,6 +82,7 @@ export default function PengajuanDetail() {
     try {
       await fn();
       if (okMsg) setInfo(okMsg);
+      toast.success(okMsg || 'Berhasil disimpan.');
       setMode(null);
       setNote('');
       load();
@@ -56,7 +94,10 @@ export default function PengajuanDetail() {
   };
 
   const review = (action: string) =>
-    run(() => api.post(`/letter-submissions/${id}/review`, { action, note: note.trim() || undefined }));
+    run(
+      () => api.post(`/letter-submissions/${id}/review`, { action, note: note.trim() || undefined }),
+      action === 'proses' ? 'Pengajuan ditandai diproses.' : action === 'perbaikan' ? 'Permintaan perbaikan dikirim ke warga.' : 'Pengajuan ditolak.'
+    );
 
   const download = async (url: string, name: string) => {
     setError('');
@@ -70,6 +111,7 @@ export default function PengajuanDetail() {
       URL.revokeObjectURL(href);
     } catch {
       setError('Gagal mengunduh berkas.');
+      toast.error('Gagal mengunduh berkas.');
     }
   };
 
@@ -115,7 +157,31 @@ export default function PengajuanDetail() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className={`${card} lg:col-span-2`}>
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-4">Isian pemohon</h2>
+          {s.status === 'diproses' && (
+            <div className="flex gap-2 mb-4">
+              {(['surat', 'isian'] as const).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setView(v)}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${view === v ? 'bg-teal-700 text-white' : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}
+                >
+                  {v === 'surat' ? 'Surat' : 'Isian pemohon'}
+                </button>
+              ))}
+            </div>
+          )}
+          {s.status === 'diproses' && view === 'surat' ? (
+            <div>
+              {previewUrl ? (
+                <iframe src={previewUrl} title="Pratinjau surat" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white" style={{ height: 1100 }} />
+              ) : (
+                <p className="text-sm text-slate-500">{previewErr || 'Memuat pratinjau surat...'}</p>
+              )}
+              <p className="text-xs text-slate-500 mt-2">Nomor surat dan kode verifikasi final dibuat saat surat disetujui.</p>
+            </div>
+          ) : (
+            <>
+              <h2 className="text-base font-bold text-slate-600 dark:text-slate-300 mb-4">Isian pemohon</h2>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
             {fields.map((f: any) => (
               <div key={f.key}>
@@ -124,10 +190,12 @@ export default function PengajuanDetail() {
               </div>
             ))}
           </dl>
+            </>
+          )}
 
           {s.files?.length > 0 && (
             <>
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300 mt-6 mb-3">Berkas</h2>
+              <h2 className="text-base font-bold text-slate-600 dark:text-slate-300 mt-6 mb-3">Berkas</h2>
               <ul className="space-y-2">
                 {s.files.map((f: any) => (
                   <li key={f.id} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm">
@@ -147,13 +215,24 @@ export default function PengajuanDetail() {
 
         <div className="space-y-6">
           <div className={card}>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-3">Cek Data Warga</h2>
+            <h2 className="text-base font-bold text-slate-600 dark:text-slate-300 mb-3">Cek Data Warga</h2>
             {nik.status === 'cocok' ? (
               <div className="text-sm space-y-1">
                 <p className="flex items-center text-teal-700 dark:text-teal-400 font-semibold">
                   <CheckCircle2 size={16} className="mr-1.5" /> NIK terdaftar
                 </p>
                 <p className="text-slate-600 dark:text-slate-300">Nama di Data Warga: {nik.name}</p>
+                {s.resident_id && <p className="text-teal-700 dark:text-teal-400">Terverifikasi lewat pengisian otomatis (NIK + tanggal lahir).</p>}
+                {nik.warning ? (
+                  <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-300">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                    <p className="font-semibold">{nik.warning} Periksa dulu sebelum menyetujui.</p>
+                  </div>
+                ) : (
+                  nik.resident_status && nik.resident_status !== 'Aktif' && (
+                    <p className="text-indigo-700 dark:text-indigo-400">Status di Data Warga: {nik.resident_status}</p>
+                  )
+                )}
                 <p className={nik.name_matches ? 'text-teal-700 dark:text-teal-400' : 'text-amber-700 dark:text-amber-400'}>
                   {nik.name_matches ? 'Nama sama dengan isian.' : 'Nama berbeda dengan isian, periksa dulu.'}
                 </p>
@@ -197,7 +276,7 @@ export default function PengajuanDetail() {
           </div>
 
           <div className={card}>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-3">Tindakan</h2>
+            <h2 className="text-base font-bold text-slate-600 dark:text-slate-300 mb-3">Tindakan</h2>
 
             {s.status === 'disetujui' && (
               <div className="space-y-3 text-sm">

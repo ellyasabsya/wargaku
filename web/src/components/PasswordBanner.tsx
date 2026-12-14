@@ -32,11 +32,10 @@ export default function PasswordBanner() {
   if (!must) return null;
 
   return (
-    <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-      <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+    <div className="mb-4 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+      <AlertTriangle size={18} className="shrink-0" />
       <div className="flex-1">
-        <p className="font-bold">Segera ganti password Anda</p>
-        <p className="mt-0.5">Password saat ini hanya sementara dan dikirim lewat email atau WhatsApp. Ganti dengan password baru demi keamanan akun.</p>
+        <p><b>Password Anda masih sementara.</b> Ganti demi keamanan akun.</p>
       </div>
       {pathname !== '/profil' && (
         <Link to="/profil" className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">

@@ -79,11 +79,28 @@ class PlanController extends Controller
     private function syncFeatures(Plan $plan, array $features): void
     {
         $units = Feature::pluck('limit_unit', 'id');
+        $labels = Feature::pluck('label', 'id');
         $sync = [];
+        $kosong = [];
 
         foreach ($features as $item) {
             $id = (int) $item['feature_id'];
-            $sync[$id] = ['quota' => $units[$id] ? ($item['quota'] ?? null) : null];
+            $berbatas = (bool) $units[$id];
+            $quota = $item['quota'] ?? null;
+
+            // Fitur berbatas wajib punya angka. Kosong berarti tanpa batas,
+            // jadi tidak boleh terjadi karena lupa mengisi.
+            if ($berbatas && ($quota === null || (int) $quota < 1)) {
+                $kosong[] = $labels[$id];
+            }
+
+            $sync[$id] = ['quota' => $berbatas ? $quota : null];
+        }
+
+        if ($kosong) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'features' => 'Isi batas bulanan untuk: ' . implode(', ', $kosong) . '.',
+            ]);
         }
 
         $plan->features()->sync($sync);

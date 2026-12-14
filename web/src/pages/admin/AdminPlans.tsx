@@ -125,6 +125,11 @@ export default function AdminPlans() {
       const ok = confirm(`${form.activeCount} RT sedang memakai paket ini. Perubahan fitur dan kuota langsung berlaku untuk mereka. Lanjutkan?`);
       if (!ok) return;
     }
+    const kosong = catalog.filter((f) => f.limit_unit && f.id in form.selected && !(Number(form.selected[f.id]) >= 1));
+    if (kosong.length) {
+      alert('Isi batas bulanan untuk: ' + kosong.map((f) => f.label).join(', ') + '.');
+      return;
+    }
     setLoading(true);
     try {
       if (form.id) {
@@ -245,7 +250,7 @@ export default function AdminPlans() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-auto border border-slate-200 dark:border-slate-800">
             <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-xl font-bold text-slate-800 dark:text-white">{form.id ? 'Ubah Paket' : 'Tambah Paket'}</h3>
+              <h3 className="text-lg font-bold text-slate-800 dark:text-white">{form.id ? 'Ubah Paket' : 'Tambah Paket'}</h3>
               <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-red-500 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-lg"><X size={20} /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -290,7 +295,7 @@ export default function AdminPlans() {
                               min="1"
                               value={form.selected[f.id]}
                               onChange={(e) => setQuota(f.id, e.target.value)}
-                              placeholder="Tanpa batas"
+                              placeholder="Wajib diisi" required
                               className="w-28 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-800 dark:text-white"
                             />
                             <span className="text-xs text-slate-500">{f.limit_label}{f.limit_unit === 'bulanan' ? ' / bln' : ''}</span>

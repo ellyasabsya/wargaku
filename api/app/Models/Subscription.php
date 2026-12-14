@@ -24,6 +24,13 @@ class Subscription extends Model
     }
 
     // Aktif sampai akhir hari tanggal berakhir
+    public static function tenantExpired(int $tenantId): bool
+    {
+        $s = static::where('tenant_id', $tenantId)->where('status', 'active')->latest('id')->first();
+
+        return (bool) $s?->isExpired();
+    }
+
     public function isExpired(): bool
     {
         return $this->ends_at && $this->ends_at->copy()->endOfDay()->isPast();

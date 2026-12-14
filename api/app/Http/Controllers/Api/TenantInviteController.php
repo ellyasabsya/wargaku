@@ -48,6 +48,10 @@ class TenantInviteController extends Controller
             'expires_in_days' => 'nullable|integer|min:1|max:365',
         ]);
 
+        if (! \App\Models\LetterTemplate::exists()) {
+            app(\App\Services\DefaultLetterTemplate::class)->ensureFor((int) $request->user()->tenant_id, $request->user()->id);
+        }
+
         $invite = DB::transaction(function () use ($request, $data) {
             TenantInvite::whereNull('revoked_at')->update(['revoked_at' => now()]);
 

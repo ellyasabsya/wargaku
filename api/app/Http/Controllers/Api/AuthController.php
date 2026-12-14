@@ -51,6 +51,11 @@ class AuthController extends Controller
             'entitlements',
             app(EntitlementService::class)->forTenant($user->tenant_id)
         );
+        $tenant = $user->tenant_id ? \App\Models\Tenant::find($user->tenant_id) : null;
+        $user->setAttribute(
+            'tenant_info',
+            $tenant ? $tenant->only(['name', 'rt_number', 'rw_number']) : null
+        );
 
         return $user;
     }

@@ -38,7 +38,7 @@ class LetterSubmissionController extends Controller
     {
         $this->guard($request);
 
-        $query = LetterSubmission::query()->latest();
+        $query = LetterSubmission::query()->with('template:id,name')->latest();
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -53,6 +53,51 @@ class LetterSubmissionController extends Controller
         }
 
         return Paged::respond($query, $request);
+    }
+
+    public function stats(Request $request)
+    {
+        $this->guard($request);
+
+        $start = now()->startOfMonth();
+        $prevStart = $start->copy()->subMonthNoOverflow();
+
+        $byStatus = LetterSubmission::select('status', DB::raw('COUNT(*) as c'))
+            ->groupBy('status')->pluck('c', 'status')->map(fn ($v) => (int) $v);
+
+        $thisMonth = LetterSubmission::where('created_at', '>=', $start)->count();
+        $lastMonth = LetterSubmission::where('created_at', '>=', $prevStart)->where('created_at', '<', $start)->count();
+        $approvedMonth = LetterSubmission::where('status', 'disetujui')->where('approved_at', '>=', $start)->count();
+        $rejectedMonth = LetterSubmission::where('status', 'ditolak')->where('updated_at', '>=', $start)->count();
+
+        $done = LetterSubmission::whereNotNull('approved_at')
+            ->where('approved_at', '>=', now()->subDays(90))->get(['created_at', 'approved_at']);
+        $avgHours = $done->isEmpty() ? null : round(
+            $done->avg(fn ($r) => ($r->approved_at->timestamp - $r->created_at->timestamp) / 3600), 1
+        );
+
+        $top = LetterSubmission::where('created_at', '>=', $start)->whereNotNull('letter_template_id')
+            ->select('letter_template_id', DB::raw('COUNT(*) as c'))
+            ->groupBy('letter_template_id')->orderByDesc('c')->first();
+        $topName = $top ? LetterTemplate::find($top->letter_template_id)?->name : null;
+
+        $total = (int) $byStatus->sum();
+        $pending = $total
+            - (int) ($byStatus['disetujui'] ?? 0)
+            - (int) ($byStatus['ditolak'] ?? 0)
+            - (int) ($byStatus['perlu_perbaikan'] ?? 0);
+
+        return response()->json([
+            'total' => $total,
+            'by_status' => $byStatus,
+            'pending' => $pending,
+            'this_month' => $thisMonth,
+            'last_month' => $lastMonth,
+            'approved_month' => $approvedMonth,
+            'rejected_month' => $rejectedMonth,
+            'avg_hours' => $avgHours,
+            'top_template' => $top ? ['name' => $topName ?: 'Tanpa jenis', 'count' => (int) $top->c] : null,
+        ]);
     }
 
     public function show(Request $request, int $id)
@@ -70,6 +115,9 @@ class LetterSubmissionController extends Controller
                 'status' => 'cocok',
                 'resident_id' => $resident->id,
                 'name' => $resident->name,
+                'resident_status' => $resident->resident_status ?: 'Aktif',
+                'warning' => in_array($resident->resident_status, ['Pindah', 'Meninggal Dunia'], true)
+                    ? 'Warga ini berstatus ' . $resident->resident_status . ' di Data Warga.' : null,
                 'name_matches' => $submission->applicant_name
                     && mb_strtolower(trim($resident->name)) === mb_strtolower(trim($submission->applicant_name)),
             ];

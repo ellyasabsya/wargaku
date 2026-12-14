@@ -82,6 +82,9 @@ class RenewalController extends Controller
         Config::$isProduction = filter_var(config('midtrans.is_production'), FILTER_VALIDATE_BOOLEAN);
         Config::$isSanitized = true;
         Config::$is3ds = true;
+        if ($u = config('services.midtrans.notification_url')) {
+            Config::$overrideNotifUrl = $u;
+        }
 
         $amount = $this->price($s);
         $user = $request->user();

@@ -250,7 +250,7 @@ export default function AdminRegistrations() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-auto border border-slate-200 dark:border-slate-800">
             <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-xl font-bold text-slate-800 dark:text-white">Detail Pendaftaran</h3>
+              <h3 className="text-lg font-bold text-slate-800 dark:text-white">Detail Pendaftaran</h3>
               <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-red-500 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-lg"><X size={20} /></button>
             </div>
             <div className="p-6 space-y-3 text-sm">

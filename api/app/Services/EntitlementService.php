@@ -16,9 +16,7 @@ class EntitlementService
 
         $subscription = Subscription::where('tenant_id', $tenantId)
             ->where('status', 'active')
-            ->where(function ($q) {
-                $q->whereNull('ends_at')->orWhere('ends_at', '>=', now());
-            })
+            // Masa habis tidak menghapus fitur (agar data bisa dilihat/diunduh); penguncian ada di EnsureSubscriptionActive
             ->latest('id')
             ->first();
 
@@ -46,6 +44,12 @@ class EntitlementService
         return $result;
     }
 
+    /** Bulan kuota memakai jam WIB, jadi kuota kembali penuh tepat tengah malam tanggal 1. */
+    private function period(): string
+    {
+        return now('Asia/Jakarta')->format('Y-m');
+    }
+
     public function assertWithinLimit(int $tenantId, string $key, int $used): void
     {
         $entitlement = $this->forTenant($tenantId)[$key] ?? null;
@@ -62,18 +66,73 @@ class EntitlementService
         }
     }
 
+    /**
+     * Pakai satu kuota secara atomik. Mengembalikan ['limit' => ?int, 'remaining' => ?int].
+     * Menolak (403) bila fitur tidak ada di paket atau kuota bulan ini habis.
+     */
+    public function reserveUse(int $tenantId, string $key): array
+    {
+        $entitlement = $this->forTenant($tenantId)[$key] ?? null;
+
+        if (! $entitlement) {
+            abort(403, 'Fitur ini tidak termasuk dalam paket langganan Anda.');
+        }
+
+        $period = $this->period();
+        $where = ['tenant_id' => $tenantId, 'feature_key' => $key, 'period' => $period];
+
+        $used = \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $key, $where) {
+            $table = \Illuminate\Support\Facades\DB::table('feature_usages');
+
+            $row = (clone $table)->where($where)->lockForUpdate()->first();
+
+            if (! $row) {
+                \Illuminate\Support\Facades\DB::table('feature_usages')->insertOrIgnore($where + [
+                    'used' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $row = \Illuminate\Support\Facades\DB::table('feature_usages')->where($where)->lockForUpdate()->first();
+            }
+
+            $this->assertWithinLimit($tenantId, $key, (int) $row->used);
+
+            \Illuminate\Support\Facades\DB::table('feature_usages')
+                ->where('id', $row->id)
+                ->update(['used' => (int) $row->used + 1, 'updated_at' => now()]);
+
+            return (int) $row->used + 1;
+        });
+
+        $quota = $entitlement['quota'];
+
+        return [
+            'limit' => $quota,
+            'remaining' => $quota === null ? null : max($quota - $used, 0),
+        ];
+    }
+
+    /** Kembalikan satu kuota yang sudah direservasi (scan gagal). */
+    public function releaseUse(int $tenantId, string $key): void
+    {
+        \Illuminate\Support\Facades\DB::table('feature_usages')
+            ->where(['tenant_id' => $tenantId, 'feature_key' => $key, 'period' => $this->period()])
+            ->where('used', '>', 0)
+            ->decrement('used');
+    }
+
     public function usedThisMonth(int $tenantId, string $key): int
     {
         return (int) FeatureUsage::where('tenant_id', $tenantId)
             ->where('feature_key', $key)
-            ->where('period', now()->format('Y-m'))
+            ->where('period', $this->period())
             ->value('used');
     }
 
     public function recordUse(int $tenantId, string $key): void
     {
         FeatureUsage::firstOrCreate(
-            ['tenant_id' => $tenantId, 'feature_key' => $key, 'period' => now()->format('Y-m')],
+            ['tenant_id' => $tenantId, 'feature_key' => $key, 'period' => $this->period()],
             ['used' => 0]
         )->increment('used');
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Wallet, Building2, ClipboardCheck, BadgeCheck, TrendingUp, TrendingDown, ArrowRight, Clock } from 'lucide-react';
+import { Wallet, Building2, ClipboardCheck, BadgeCheck, TrendingUp, TrendingDown, ArrowRight, Clock, ArrowUpRight } from 'lucide-react';
 import { api } from '../../lib/api';
 
 const rupiah = (n: number) => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID');
@@ -88,6 +88,14 @@ export default function AdminDashboard() {
         </StatCard>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard icon={Wallet} label="Saldo tersedia" value={rupiah(c.balance ?? 0)}>Uang masuk dikurangi penarikan</StatCard>
+        <StatCard icon={ArrowUpRight} label="Total penarikan" value={rupiah(c.withdrawn_total ?? 0)}>Dicatat di menu Transaksi</StatCard>
+        <StatCard icon={ArrowUpRight} label="Penarikan bulan ini" value={rupiah(c.withdrawn_month ?? 0)}>
+          <Link to="/admin/transaksi" className="font-semibold text-teal-700 hover:underline dark:text-teal-400">Lihat transaksi</Link>
+        </StatCard>
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className={`${card} lg:col-span-2`}>
           <SectionHead title="Tren Pendapatan (6 Bulan Terakhir)" />
@@ -147,7 +155,7 @@ export default function AdminDashboard() {
                       <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">{a.title}</p>
                       <p className="truncate text-xs text-slate-500">{a.sub}</p>
                     </div>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${payTag[a.pay]?.cls}`}>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${payTag[a.pay]?.cls}`}>
                       {payTag[a.pay]?.label}
                     </span>
                   </Link>
@@ -169,7 +177,7 @@ export default function AdminDashboard() {
                     <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">{s.tenant}</p>
                     <p className="truncate text-xs text-slate-500">{s.plan} · berakhir {fmtDate(s.ends_at)}</p>
                   </div>
-                  <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${s.days_left <= 7 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
+                  <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold ${s.days_left <= 7 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
                     <Clock size={12} className="mr-1" />
                     {s.days_left <= 0 ? 'Hari ini' : `${s.days_left} hari lagi`}
                   </span>
@@ -205,8 +213,8 @@ export default function AdminDashboard() {
                       <p className="text-xs text-slate-400">{r.rt}</p>
                     </td>
                     <td className="py-3 text-slate-600 dark:text-slate-300">{r.plan}</td>
-                    <td className="py-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${regTag[r.status]?.cls}`}>{regTag[r.status]?.label}</span></td>
-                    <td className="py-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${payTag[r.pay]?.cls}`}>{payTag[r.pay]?.label}</span></td>
+                    <td className="py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${regTag[r.status]?.cls}`}>{regTag[r.status]?.label}</span></td>
+                    <td className="py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${payTag[r.pay]?.cls}`}>{payTag[r.pay]?.label}</span></td>
                   </tr>
                 ))}
               </tbody>

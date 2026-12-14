@@ -1,54 +1,52 @@
-import { useState, useEffect, useRef } from 'react';
-import { api } from '../lib/api';
-import Pagination, { type PageMeta } from '../components/Pagination';
-import { Plus, X, UserPlus, ShieldCheck, UploadCloud, ScanLine, CheckCircle2 } from 'lucide-react';
+import { buatIdScan, simpanScan, simpanHasil, hapusScan, hapusScanJenis, scanTertunda, lanjutkanDenganId, klaimLanjut, postTunggu } from '../lib/scanTahan';
+import { useEffect, useState, useRef } from 'react';
+import { cariDraftKk } from '../lib/draftKk';
+import Pagination from '../components/Pagination';
+import { anggotaCocok, useDaftarKK } from '../lib/daftarKK';
+import { unduhKK, unduhWarga } from '../lib/eksporWarga';
+import { Plus, X, UserPlus, ShieldCheck, UploadCloud, ScanLine, CheckCircle2, Search, Download, Eye } from 'lucide-react';
+import KkForm from './KkForm';
+import { toast } from '../lib/toast';
+import WargaStats from './WargaStats';
+import ImporWarga from './ImporWarga';
 
 export default function DataWarga() {
-  const [households, setHouseholds] = useState<any[]>([]);
-  const [page, setPage] = useState(1);
-  const [meta, setMeta] = useState<PageMeta | null>(null);
-  const [showModal, setShowModal] = useState(false);
+  const { households, meta, setPage, cari, setCari, q, muat, muatUlang } = useDaftarKK();
+  const [mengunduh, setMengunduh] = useState(false);
+  const [awalDraft] = useState(() => cariDraftKk());
+  const [showModal, setShowModal] = useState(!!awalDraft);
+  const [editId, setEditId] = useState<number | null>(awalDraft ? awalDraft.id : null);
   const [showScanModal, setShowScanModal] = useState(false);
   
-  // State untuk Form Manual
-  const [formData, setFormData] = useState({ kk_number: '', head_name: '', address: '' });
-  const [loading, setLoading] = useState(false);
+  const [statsKey, setStatsKey] = useState(0);
+  const [draft, setDraft] = useState<any>(null);
 
   // State untuk Scanner
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanResult, setScanResult] = useState<any>(null);
+  // Lanjutkan scan KK yang terputus karena halaman dimuat ulang
+  useEffect(() => {
+    let batal = false;
+    void scanTertunda('kk').then((r) => {
+      if (batal || !r) return;
+      if (r.hasil) { setShowScanModal(true); setScanResult(r.hasil); return; }
+      if (r.blob && klaimLanjut(r.id)) {
+        setShowScanModal(true);
+        lanjutkanDenganId(r.id);
+        void handleImageUpload({ target: { files: [new File([r.blob], r.nama || 'kk.jpg', { type: r.tipe || 'image/jpeg' })], value: '' } } as any);
+      }
+    });
+    return () => { batal = true; };
+  }, []);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchData = async () => {
-    try {
-      const res = await api.get('/households', { params: { page } });
-      const list = res.data.data || [];
-      if (list.length === 0 && page > 1) { setPage(page - 1); return; }
-      setHouseholds(list);
-      setMeta(res.data.meta);
-    } catch (error) {
-      console.error('Gagal mengambil data', error);
-    }
-  };
+  const fetchData = () => { setStatsKey((k) => k + 1); muatUlang(); };
 
-  useEffect(() => {
-    fetchData();
-  }, [page]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await api.post('/households', formData);
-      setShowModal(false);
-      setFormData({ kk_number: '', head_name: '', address: '' });
-      fetchData();
-    } catch (error: any) {
-      alert('Gagal: ' + (error.response?.data?.message || 'Terjadi kesalahan'));
-    } finally {
-      setLoading(false);
-    }
+  const unduhSemua = async () => {
+    setMengunduh(true);
+    await unduhWarga(q);
+    setMengunduh(false);
   };
 
   // Fungsi Simulasi AI Scanner
@@ -67,40 +65,45 @@ export default function DataWarga() {
 
     // Kirim ke Backend (Simulasi)
     const data = new FormData();
+    const scanId = buatIdScan();
+    void simpanScan('kk', scanId, file);
     data.append('image', file);
+    data.append('scan_id', scanId);
 
     try {
-      const res = await api.post('/ocr/scan', data, {
+      const res = await postTunggu('/ocr/scan', data, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setScanResult(res.data.data);
-    } catch (error) {
-      alert("Gagal memproses gambar");
+      void simpanHasil(scanId, res.data.data);
+      const sisa = res.data.quota?.remaining;
+      toast.success('Foto KK berhasil dibaca. Periksa hasilnya lalu lanjutkan.' + (sisa != null ? ` Sisa scan bulan ini: ${sisa}.` : ''));
+    } catch (error: any) {
+      if (error.response) void hapusScan(scanId);
+      const st = error.response?.status;
+      toast.error(
+        st === 401 ? "Sesi login habis. Silakan keluar lalu login lagi."
+        : st === 403 ? error.response?.data?.message || "Paket Anda belum mendukung Scan KK."
+        : st === 413 ? "Foto terlalu besar. Perkecil ukurannya."
+        : st === 429 ? "Terlalu banyak permintaan. Coba lagi beberapa menit lagi."
+        : error.response?.data?.message || "Gagal memproses gambar. Coba foto yang lebih jelas dan tegak."
+      );
       setImagePreview(null);
     } finally {
       setIsScanning(false);
     }
   };
 
-  // Simpan hasil scan ke database
-  const handleSaveScan = async () => {
+  // Hasil scan dibuka di form supaya pengurus memeriksa dan melengkapi sebelum disimpan.
+  const openScanForm = () => {
     if (!scanResult) return;
-    setLoading(true);
-    try {
-      await api.post('/households', {
-        kk_number: scanResult.kk_number,
-        head_name: scanResult.head_name,
-        address: scanResult.address
-      });
-      setShowScanModal(false);
-      setImagePreview(null);
-      setScanResult(null);
-      fetchData();
-    } catch (error) {
-      alert("Gagal menyimpan data");
-    } finally {
-      setLoading(false);
-    }
+    void hapusScanJenis('kk');
+    setDraft(scanResult);
+    setShowScanModal(false);
+    setImagePreview(null);
+    setScanResult(null);
+    setEditId(null);
+    setShowModal(true);
   };
 
   return (
@@ -115,15 +118,16 @@ export default function DataWarga() {
           <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">Kelola data Kepala Keluarga dan anggota keluarga Anda.</p>
         </div>
         <div className="flex gap-2">
+          <ImporWarga onSelesai={fetchData} />
           <button 
             onClick={() => setShowScanModal(true)}
             className="flex items-center space-x-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-all font-medium text-sm shadow-sm"
           >
             <ScanLine size={18} className="text-teal-600" />
-            <span>Scan KK (AI)</span>
+            <span>Scan KK</span>
           </button>
           <button 
-            onClick={() => setShowModal(true)}
+            onClick={() => { setEditId(null); setDraft(null); setShowModal(true); }}
             className="flex items-center space-x-2 bg-teal-700 dark:bg-teal-600 text-white px-4 py-2 rounded-lg hover:bg-teal-800 dark:hover:bg-teal-500 transition-all shadow-sm font-medium text-sm"
           >
             <Plus size={18} />
@@ -132,42 +136,117 @@ export default function DataWarga() {
         </div>
       </div>
 
-      {/* Tabel Card (Sama seperti sebelumnya) */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <WargaStats refreshKey={statsKey} />
+
+      {/* Tabel Card */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-800 dark:text-white">Daftar Keluarga</h2>
+            <p className="text-xs text-slate-500">{q ? `${meta?.total ?? 0} keluarga cocok dengan "${q}"` : `${meta?.total ?? 0} keluarga terdaftar`}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 lg:w-80">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                aria-label="Cari nama, NIK, atau nomor KK"
+                placeholder="Cari nama, NIK, atau nomor KK"
+                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-9 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+              {cari && (
+                <button type="button" aria-label="Hapus pencarian" onClick={() => setCari('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600">
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={unduhSemua}
+              disabled={mengunduh || !meta?.total}
+              title={q ? 'Unduh hasil pencarian (Excel)' : 'Unduh semua data warga (Excel)'}
+              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Download size={16} className="text-teal-600" />
+              <span className="hidden sm:inline">{mengunduh ? 'Menyiapkan...' : 'Excel'}</span>
+            </button>
+          </div>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[760px] border-collapse text-left">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
-                <th className="px-6 py-4 font-semibold">Nomor KK</th>
-                <th className="px-6 py-4 font-semibold">Kepala Keluarga</th>
-                <th className="px-6 py-4 font-semibold">Alamat Lengkap</th>
-                <th className="px-6 py-4 font-semibold text-right">Aksi</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                <th className="w-14 px-5 py-3 text-center font-semibold">No</th>
+                <th className="px-4 py-3 font-semibold">Kepala Keluarga</th>
+                <th className="px-4 py-3 font-semibold">Nomor KK</th>
+                <th className="px-4 py-3 font-semibold">Alamat</th>
+                <th className="px-4 py-3 font-semibold">Anggota</th>
+                <th className="px-5 py-3 text-right font-semibold">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {households.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-12 text-center text-slate-400">
-                    <UserPlus size={40} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-                    Belum ada data KK. Silakan tambah data baru.
+                  <td colSpan={6} className="px-6 py-12 text-center text-sm text-slate-400">
+                    {q ? <Search size={36} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" /> : <UserPlus size={36} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />}
+                    {muat ? 'Memuat data...' : q ? 'Tidak ada nama, NIK, atau nomor KK yang cocok.' : 'Belum ada data KK. Silakan tambah data baru.'}
                   </td>
                 </tr>
               ) : (
-                households.map((h) => (
-                  <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-6 py-4 font-mono text-sm text-slate-600 dark:text-slate-400">{h.kk_number || '-'}</td>
-                    <td className="px-6 py-4 font-semibold text-slate-800 dark:text-white">{h.head_name}</td>
-                    <td className="px-6 py-4 text-slate-600 dark:text-slate-400 text-sm">{h.address}</td>
-                    <td className="px-6 py-4 text-right">
-                      <button className="text-teal-600 hover:text-teal-800 text-sm font-medium hover:underline">Detail</button>
-                    </td>
-                  </tr>
-                ))
+                households.map((h, i) => {
+                  const cocok = anggotaCocok(h, q);
+                  return (
+                    <tr key={h.id} className="align-middle transition-colors hover:bg-teal-50/40 dark:hover:bg-slate-800/50">
+                      <td className="px-5 py-3.5 text-center text-sm tabular-nums text-slate-400">{(meta?.from ?? 1) + i}</td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-800 dark:bg-teal-900/50 dark:text-teal-300">
+                            {String(h.head_name || '?').charAt(0).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 dark:text-white">{h.head_name}</p>
+                            {(h.rt || h.rw) && <p className="text-xs text-slate-400">RT {h.rt || '-'} / RW {h.rw || '-'}</p>}
+                            {cocok.slice(0, 3).map((r) => (
+                              <p key={r.id} className="text-xs text-teal-700 dark:text-teal-400">Cocok: {r.name}{r.nik ? ` · ${r.nik}` : ''}</p>
+                            ))}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-sm text-slate-600 dark:text-slate-400">{h.kk_number || '-'}</td>
+                      <td className="max-w-xs px-4 py-3.5 text-sm text-slate-600 dark:text-slate-400">
+                        {[h.address, h.village && `Kel. ${h.village}`, h.district && `Kec. ${h.district}`, h.city].filter(Boolean).join(', ')}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {(h.residents_count ?? 0) === 0 ? (
+                          <span className="whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">Belum ada</span>
+                        ) : (
+                          <>
+                            <span className="whitespace-nowrap rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:bg-teal-900/40 dark:text-teal-300">{h.residents_count} orang</span>
+                            {h.away_count > 0 && <p className="mt-1.5 text-xs text-indigo-600">{h.away_count} di luar daerah</p>}
+                            {h.gone_count > 0 && <p className="mt-1 text-xs text-slate-500">{h.gone_count} pindah/meninggal</p>}
+                          </>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex justify-end gap-1.5">
+                          <button type="button" title="Lihat detail" aria-label={`Lihat detail ${h.head_name}`} onClick={() => { setEditId(h.id); setShowModal(true); }} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-teal-600 hover:text-teal-700 dark:border-slate-700 dark:text-slate-400">
+                            <Eye size={16} />
+                          </button>
+                          <button type="button" title="Unduh Excel keluarga ini" aria-label={`Unduh data ${h.head_name}`} onClick={() => unduhKK(h.id)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-teal-600 hover:text-teal-700 dark:border-slate-700 dark:text-slate-400">
+                            <Download size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
-        <div className="px-4 pb-4"><Pagination meta={meta} onChange={setPage} /></div>
+        <div className="px-5 pb-4"><Pagination meta={meta} onChange={setPage} /></div>
       </div>
 
       {/* MODAL SCANNER AI */}
@@ -176,12 +255,12 @@ export default function DataWarga() {
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-200 dark:border-slate-800">
             <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800">
               <div>
-                <h3 className="text-xl font-bold text-slate-800 dark:text-white flex items-center">
+                <h3 className="text-base font-bold text-slate-800 dark:text-white flex items-center">
                   <ScanLine className="mr-2 text-teal-500" /> AI Document Scanner
                 </h3>
                 <p className="text-slate-500 text-sm mt-1">Unggah foto KK, AI akan mengisi form otomatis.</p>
               </div>
-              <button onClick={() => { setShowScanModal(false); setImagePreview(null); setScanResult(null); }} className="text-slate-400 hover:text-red-500 bg-slate-100 dark:bg-slate-800 p-2 rounded-lg transition-colors">
+              <button onClick={() => { void hapusScanJenis('kk'); setShowScanModal(false); setImagePreview(null); setScanResult(null); }} className="text-slate-400 hover:text-red-500 bg-slate-100 dark:bg-slate-800 p-2 rounded-lg transition-colors">
                 <X size={20} />
               </button>
             </div>
@@ -254,11 +333,11 @@ export default function DataWarga() {
 
                 {/* Tombol Simpan */}
                 <button 
-                  onClick={handleSaveScan}
-                  disabled={!scanResult || loading}
+                  onClick={openScanForm}
+                  disabled={!scanResult}
                   className="w-full mt-4 bg-teal-700 dark:bg-teal-600 text-white font-bold py-2.5 rounded-lg hover:bg-teal-800 dark:hover:bg-teal-500 transition-all shadow-sm disabled:opacity-50"
                 >
-                  {loading ? 'Menyimpan...' : 'Konfirmasi & Simpan Data'}
+                  Lanjut: periksa & lengkapi data
                 </button>
               </div>
 
@@ -267,34 +346,8 @@ export default function DataWarga() {
         </div>
       )}
 
-      {/* MODAL MANUAL (Sama seperti sebelumnya, disederhanakan untuk ruang) */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 dark:border-slate-800">
-            <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-xl font-bold text-slate-800 dark:text-white">Tambah Data Manual</h3>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-lg"><X size={20} /></button>
-            </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Nomor KK</label>
-                <input type="text" value={formData.kk_number} onChange={e => setFormData({...formData, kk_number: e.target.value})} className="w-full px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-teal-500 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Nama Kepala Keluarga</label>
-                <input type="text" required value={formData.head_name} onChange={e => setFormData({...formData, head_name: e.target.value})} className="w-full px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-teal-500 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Alamat Lengkap</label>
-                <textarea required value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} className="w-full px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-teal-500 outline-none h-24 resize-none"></textarea>
-              </div>
-              <div className="pt-2 flex space-x-3">
-                <button type="button" onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-50 dark:hover:bg-slate-800">Batal</button>
-                <button type="submit" disabled={loading} className="flex-1 px-4 py-2 rounded-lg bg-teal-700 text-white font-medium hover:bg-teal-800 disabled:opacity-70">{loading ? 'Menyimpan...' : 'Simpan Data'}</button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <KkForm key={editId ?? 'baru'} id={editId} initial={editId ? null : draft} onClose={() => { setShowModal(false); setDraft(null); }} onSaved={() => { toast.success(editId ? 'Perubahan data keluarga berhasil disimpan.' : 'Data keluarga baru berhasil disimpan.'); setShowModal(false); fetchData(); }} />
       )}
 
     </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck, Users, FileText, Wallet, ArrowRight, Check, Menu, X, ChevronDown,
-  Sun, Moon, CheckCircle2, Smartphone, LockKeyhole, ScanLine, BellRing, BarChart3,
+  Sun, Moon, CheckCircle2, Smartphone, LockKeyhole, ScanLine, BarChart3,
   FileDown, Building2, Sparkles,
 } from 'lucide-react';
 import PricingPlans from '../components/PricingPlans';
@@ -11,9 +11,8 @@ import PricingPlans from '../components/PricingPlans';
 const features = [
   { icon: Users, title: 'Data warga rapi', text: 'Semua KK dan anggota keluarga dalam satu daftar yang bisa dicari dalam hitungan detik.' },
   { icon: ScanLine, title: 'Scan KK dengan AI', text: 'Foto kartu keluarga, formulir terisi sendiri. Tinggal cek dan simpan.' },
-  { icon: FileText, title: 'Surat tanpa antre', text: 'Warga mengajukan dari HP, RT dan RW menyetujui, PDF langsung bisa diunduh.' },
+  { icon: FileText, title: 'Surat tanpa antre', text: 'Warga mengajukan dari HP, RT menyetujui, PDF langsung bisa diunduh.' },
   { icon: Wallet, title: 'Iuran & kas transparan', text: 'Lihat siapa yang sudah lunas, siapa yang belum, dan berapa saldo kas hari ini.' },
-  { icon: BellRing, title: 'Pengingat otomatis', text: 'Tagihan dan status surat diberitahukan ke warga tanpa pengurus mengetik satu per satu.' },
   { icon: LockKeyhole, title: 'Data tiap RT terpisah', text: 'Setiap RT punya ruang data sendiri. Tidak ada data yang tercampur dengan RT lain.' },
 ];
 
@@ -259,6 +258,7 @@ export default function Landing() {
           <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white"><ShieldCheck size={18} className="text-teal-700" /> Wargaku</div>
           <p>Administrasi lingkungan digital untuk RT dan RW.</p>
           <p>© {new Date().getFullYear()} Wargaku. Hak cipta dilindungi.</p>
+          <a href="/privasi" className="hover:underline">Kebijakan Privasi</a>
         </div>
       </footer>
     </div>

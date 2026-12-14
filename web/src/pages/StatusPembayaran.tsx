@@ -106,7 +106,7 @@ export default function StatusPembayaran() {
                 <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="mb-5 flex items-center gap-3">
             <div>
-              <h1 className="text-xl font-extrabold text-slate-900">Pembayaran Langganan</h1>
+              <h1 className="text-2xl font-extrabold text-slate-900">Pembayaran Langganan</h1>
               <p className="text-sm text-slate-500">Simpan halaman ini, Anda bisa membukanya lagi kapan saja.</p>
             </div>
           </div>
@@ -158,7 +158,7 @@ export default function StatusPembayaran() {
 
                   <div className="rounded-xl bg-teal-50 px-4 py-3 flex items-center justify-between">
                     <span className="text-sm text-teal-800">Jumlah yang harus ditransfer</span>
-                    <span className="text-lg font-extrabold text-teal-800">{rupiah(price)}</span>
+                    <span className="text-2xl font-extrabold text-teal-800">{rupiah(price)}</span>
                   </div>
 
                   <dl className="grid grid-cols-[110px_1fr] gap-x-4 gap-y-3 text-sm">

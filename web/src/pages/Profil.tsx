@@ -139,7 +139,7 @@ export default function Profil() {
           <div className="mb-6 flex items-center space-x-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-100 text-teal-600 dark:bg-teal-900/50 dark:text-teal-400"><User size={22} /></div>
             <div>
-              <h2 className="text-lg font-bold text-slate-800 dark:text-white">Informasi Pribadi</h2>
+              <h2 className="text-base font-bold text-slate-800 dark:text-white">Informasi Pribadi</h2>
               <p className="text-xs text-slate-500">Nama dan email untuk akun ini.</p>
             </div>
           </div>
@@ -171,7 +171,7 @@ export default function Profil() {
           <div className="mb-6 flex items-center space-x-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/50 dark:text-amber-400"><KeyRound size={22} /></div>
             <div>
-              <h2 className="text-lg font-bold text-slate-800 dark:text-white">Keamanan Akun</h2>
+              <h2 className="text-base font-bold text-slate-800 dark:text-white">Keamanan Akun</h2>
               <p className="text-xs text-slate-500">Ganti password Anda secara berkala.</p>
             </div>
           </div>

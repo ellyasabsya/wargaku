@@ -243,3 +243,9 @@ body {
 .landing-page * {
   font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif !important;
 }
+
+/* Keyboard HP: sembunyikan menu bawah saat keyboard terbuka */
+html[data-keyboard="1"] nav.shrink-0 { display: none; }
+
+/* wg-dark-text: warna teks dasar saat mode gelap */
+.dark body { color: #e2e8f0; }

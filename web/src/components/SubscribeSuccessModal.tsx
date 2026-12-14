@@ -33,7 +33,7 @@ export default function SubscribeSuccessModal({ open, email, phone, homePath = '
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
           <CheckCircle2 size={30} />
         </div>
-        <h3 className="text-xl font-bold text-slate-800 dark:text-white">Terima kasih, pendaftaran diterima</h3>
+        <h3 className="text-base font-bold text-slate-800 dark:text-white">Terima kasih, pendaftaran diterima</h3>
         <p className="mt-2 text-sm text-slate-500">
           Pembayaran atau bukti transfer Anda sudah masuk dan sedang diperiksa admin. Mohon tunggu konfirmasi persetujuan.
         </p>

@@ -17,6 +17,7 @@ class FeatureSeeder extends Seeder
             ['keuangan',   'Tagihan iuran dan kas RT',       null,      null,                 5],
             ['ocr_kk',     'Scan KK otomatis (OCR)',     'bulanan', 'KK',               6],
             ['surat_template', 'Template surat & formulir online', null, null, 7],
+            ['scan_template', 'Scan surat contoh (AI)', 'bulanan', 'surat', 8],
         ];
 
         foreach ($features as [$key, $label, $unit, $unitLabel, $order]) {

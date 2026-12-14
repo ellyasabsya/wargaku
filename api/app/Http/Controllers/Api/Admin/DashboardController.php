@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\Registration;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\Withdrawal;
 use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
@@ -126,6 +127,9 @@ class DashboardController extends Controller
                 'revenue_month' => $thisMonth,
                 'revenue_change' => $change,
                 'revenue_total' => (int) $rows->sum('amount'),
+                'withdrawn_total' => (int) Withdrawal::sum('amount'),
+                'withdrawn_month' => (int) Withdrawal::where('withdrawn_at', '>=', $now->copy()->startOfMonth()->toDateString())->sum('amount'),
+                'balance' => (int) $rows->sum('amount') - (int) Withdrawal::sum('amount'),
                 'active_tenants' => $activeTenants,
                 'total_tenants' => Tenant::count(),
                 'pending_registrations' => $pending->count(),

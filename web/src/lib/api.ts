@@ -26,7 +26,9 @@ api.interceptors.response.use(
       error.response?.data?.code === 'subscription_expired' &&
       !window.location.pathname.startsWith('/langganan')
     ) {
-      window.location.href = '/langganan';
+      if (window.confirm('Langganan sudah berakhir. Data bisa dilihat dan diunduh, tetapi tidak bisa ditambah atau diubah. Perpanjang sekarang?')) {
+        window.location.href = '/langganan';
+      }
     }
     return Promise.reject(error);
   }

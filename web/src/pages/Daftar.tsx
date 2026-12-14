@@ -170,7 +170,7 @@ export default function Daftar() {
         <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="mb-6 flex items-center gap-3">
             <div>
-              <h1 className="text-xl font-extrabold text-slate-900">Pendaftaran Organisasi RT</h1>
+              <h1 className="text-2xl font-extrabold text-slate-900">Pendaftaran Organisasi RT</h1>
               <p className="text-sm text-slate-500">Lengkapi data berikut. Akun Anda akan aktif setelah pembayaran dikonfirmasi.</p>
             </div>
           </div>

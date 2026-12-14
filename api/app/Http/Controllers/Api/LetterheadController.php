@@ -29,6 +29,7 @@ class LetterheadController extends Controller
 
         return [
             'letterhead' => ['name' => $tenant->name] + $tenant->only(self::FIELDS),
+            'style' => \App\Support\KopStyle::resolve($tenant->letterhead_style),
             'complete' => $missing === [],
             'missing' => $missing,
         ];
@@ -56,9 +57,14 @@ class LetterheadController extends Controller
             'signer_title' => 'sometimes|nullable|string|max:120',
             'rw_signer_name' => 'sometimes|nullable|string|max:120',
             'rw_signer_title' => 'sometimes|nullable|string|max:120',
+            'style' => 'sometimes|array',
         ]);
 
         $tenant->update(array_intersect_key($data, array_flip(self::FIELDS)));
+
+        if (array_key_exists('style', $data)) {
+            $tenant->update(['letterhead_style' => \App\Support\KopStyle::resolve($data['style'])]);
+        }
 
         return response()->json($this->payload($tenant->fresh()));
     }

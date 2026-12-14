@@ -97,10 +97,10 @@ export default function AdminPaymentSettings() {
     <div className="space-y-6 pb-10">
       <div>
         <h1 className="text-2xl font-bold text-slate-800 dark:text-white flex items-center">
-          Pengaturan Pembayaran <CreditCard className="ml-2 text-teal-500" size={20} />
+          Pengaturan <CreditCard className="ml-2 text-teal-500" size={20} />
         </h1>
         <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
-          Atur metode yang bisa dipakai RT saat berlangganan paket.
+          Atur metode pembayaran dan nomor WhatsApp admin.
         </p>
       </div>
 

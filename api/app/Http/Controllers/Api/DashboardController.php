@@ -9,13 +9,15 @@ class DashboardController extends Controller
 {
     public function summary()
     {
-        $totalKeluarga = Household::count();
-        $totalWarga = $totalKeluarga * 3; // Asumsi rata-rata 3 orang per KK
+        $tid = request()->user()->tenant_id;
+        $totalKeluarga = Household::where('tenant_id', $tid)->count();
+        $totalWarga = \App\Models\Resident::where('tenant_id', $tid)
+            ->whereNotIn('resident_status', ['Pindah', 'Meninggal Dunia'])->count();
 
         return response()->json([
             'total_keluarga' => $totalKeluarga,
             'total_warga' => $totalWarga,
-            'total_surat' => 124, // Dummy data untuk tampilan
+            'total_surat' => \App\Models\LetterSubmission::where('tenant_id', $tid)->where('status', 'disetujui')->count(),
             'chart_data' => [
                 ['name' => 'Jan', 'warga' => 120],
                 ['name' => 'Feb', 'warga' => 150],

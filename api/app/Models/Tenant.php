@@ -25,7 +25,13 @@ class Tenant extends Model
         'signer_title',
         'rw_signer_name',
         'rw_signer_title',
+        'letterhead_style',
     ];
+
+    protected function casts(): array
+    {
+        return ['letterhead_style' => 'array'];
+    }
 
     public function units()
     {

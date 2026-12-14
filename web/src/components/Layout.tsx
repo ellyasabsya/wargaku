@@ -2,9 +2,11 @@ import PasswordBanner from './PasswordBanner';
 import NotificationBell from './NotificationBell';
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, FileText, LogOut, Search, Sun, Moon, Wallet, ChevronDown, User } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, Sun, Moon, Wallet, ChevronDown } from 'lucide-react';
 import { api } from '../lib/api';
-import { ClipboardCheck, Package, CreditCard, BadgeCheck } from 'lucide-react';
+import { ClipboardCheck, Package, CreditCard, BadgeCheck, Inbox, Stamp, FilePenLine, CircleUserRound } from 'lucide-react';
+
+import { ArrowLeftRight } from 'lucide-react';
 
 export default function Layout() {
   const [badges, setBadges] = useState<Record<string, number>>({});
@@ -28,7 +30,8 @@ export default function Layout() {
 
   const location = useLocation();
   useEffect(() => {
-    if (!isAdmin && sub?.state === 'expired' && location.pathname !== '/langganan' && location.pathname !== '/profil') {
+    // halaman tidak lagi dikunci; server yang menolak perubahan data
+    if (Boolean(0) && !isAdmin && sub?.state === 'expired' && location.pathname !== '/langganan' && location.pathname !== '/profil') {
       navigate('/langganan');
     }
   }, [sub, location.pathname]);
@@ -65,7 +68,7 @@ export default function Layout() {
   const isAdmin = user.roles?.some((r: any) => r.name === 'super_admin');
 
   useEffect(() => {
-    const tenantOnly = ['/dashboard', '/warga', '/surat', '/keuangan', '/langganan'];
+    const tenantOnly = ['/dashboard', '/warga', '/keuangan', '/langganan'];
     if (isAdmin && tenantOnly.includes(location.pathname)) {
       navigate('/admin/dashboard', { replace: true });
     }
@@ -76,28 +79,29 @@ export default function Layout() {
       { path: '/admin/pendaftaran', name: 'Pendaftaran RT', icon: ClipboardCheck },
       { path: '/admin/paket', name: 'Kelola Paket', icon: Package },
       { path: '/admin/langganan', name: 'Langganan Aktif', icon: BadgeCheck },
-      { path: '/admin/pembayaran', name: 'Pengaturan Pembayaran', icon: CreditCard },
+      { path: '/admin/transaksi', name: 'Transaksi', icon: ArrowLeftRight },
+      { path: '/admin/pembayaran', name: 'Pengaturan', icon: CreditCard },
     ] : [
       { path: '/dashboard', name: 'Dashboard', icon: LayoutDashboard },
       { path: '/warga', name: 'Data Warga', icon: Users },
-      { path: '/surat', name: 'Surat Menyurat', icon: FileText },
-      { path: '/surat-online/pengajuan', name: 'Pengajuan Online', icon: FileText },
-      { path: '/surat-online/kop', name: 'Kop & Penandatangan', icon: FileText },
+      { path: '/surat-online/pengajuan', name: 'Pengajuan Online', icon: Inbox },
+      { path: '/surat-online/kop', name: 'Kop & Penandatangan', icon: Stamp },
+      { path: '/surat-online/template', name: 'Template Surat', icon: FilePenLine },
       { path: '/keuangan', name: 'Iuran & Kas', icon: Wallet },
     ]),
-    { path: '/profil', name: 'Profil Saya', icon: User },
+    { path: '/profil', name: 'Profil Saya', icon: CircleUserRound },
     ...(!isAdmin ? [{ path: '/langganan', name: 'Langganan Saya', icon: BadgeCheck }] : []),
   ];
 
   const featureByPath: Record<string, string> = {
     '/surat-online/kop': 'surat_template',
+    '/surat-online/template': 'surat_template',
     '/surat-online/pengajuan': 'surat_template',
     '/dashboard': 'dashboard',
     '/warga': 'warga',
-    '/surat': 'surat',
     '/keuangan': 'keuangan',
   };
-  const locked = !isAdmin && sub?.state === 'expired';
+  const locked: boolean = false;
   const visibleMenu = menuItems.filter((item) => !locked || item.path === '/langganan' || item.path === '/profil').filter((item) => !(isAdmin && item.path === '/profil')).filter(
     (item) => isAdmin || !featureByPath[item.path] || !user.entitlements || user.entitlements[featureByPath[item.path]]
   );
@@ -107,20 +111,23 @@ export default function Layout() {
       
       <aside className="w-60 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 transition-colors duration-300">
         
-        <div className="h-16 flex items-center px-6">
-          <div>
-            <img src="/brand/logo.png" alt="Wargaku" className="h-10 w-auto dark:brightness-0 dark:invert" />
-            {!isAdmin && <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">RT 03 / RW 05</p>}
-          </div>
+        <div className="border-b border-slate-100 px-5 pb-4 pt-5 dark:border-slate-800">
+          <img src="/brand/logo.png" alt="Wargaku" className="h-12 w-auto dark:brightness-0 dark:invert" />
+          {!isAdmin && user.tenant_info?.rt_number && (
+            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 dark:bg-teal-900/30 dark:text-teal-300">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></svg>
+              RT {user.tenant_info.rt_number}{user.tenant_info.rw_number ? ` / RW ${user.tenant_info.rw_number}` : ''}
+            </span>
+          )}
         </div>
-        
+
         <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
           
           {(() => {
             const adminGroups = [
               { label: 'Ringkasan', paths: ['/admin/dashboard'] },
               { label: 'Pelanggan', paths: ['/admin/pendaftaran', '/admin/langganan'] },
-              { label: 'Produk & Pembayaran', paths: ['/admin/paket', '/admin/pembayaran'] },
+              { label: 'Produk & Pembayaran', paths: ['/admin/paket', '/admin/transaksi', '/admin/pembayaran'] },
             ];
             const known = adminGroups.flatMap((g) => g.paths);
             const grouped = isAdmin
@@ -128,11 +135,26 @@ export default function Layout() {
                   ...adminGroups.map((g) => ({ label: g.label, items: visibleMenu.filter((i) => g.paths.includes(i.path)) })),
                   { label: 'Lainnya', items: visibleMenu.filter((i) => !known.includes(i.path)) },
                 ]
-              : [{ label: 'Menu Utama', items: visibleMenu }];
+              : (() => {
+              const tenantGroups = [
+                { label: 'Menu Utama', paths: ['/dashboard', '/warga'] },
+                { label: 'Layanan Surat', paths: ['/surat-online/pengajuan', '/surat-online/template', '/surat-online/kop'] },
+                { label: 'Keuangan', paths: ['/keuangan'] },
+                { label: 'Akun', paths: ['/profil', '/langganan'] },
+              ];
+              const tenantKnown = tenantGroups.flatMap((g) => g.paths);
+              return [
+                ...tenantGroups.map((g) => ({
+                  label: g.label,
+                  items: g.paths.map((p) => visibleMenu.find((i) => i.path === p)).filter(Boolean) as typeof visibleMenu,
+                })),
+                { label: 'Lainnya', items: visibleMenu.filter((i) => !tenantKnown.includes(i.path)) },
+              ];
+            })();
 
             return grouped.filter((g) => g.items.length > 0).map((g, gi) => (
               <div key={g.label} className={gi > 0 ? 'pt-3' : ''}>
-                <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 mt-2">{g.label}</p>
+                <p className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5 mt-2">{g.label}</p>
                 <div className="space-y-1">
                   {g.items.map((item) => {
                     const n = badges[item.path] || 0;
@@ -152,7 +174,7 @@ export default function Layout() {
                         <item.icon size={18} />
                         <span className="flex-1">{item.name}</span>
                         {n > 0 && (
-                          <span className="ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+                          <span className="ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-white">
                             {n > 99 ? '99+' : n}
                           </span>
                         )}
@@ -176,14 +198,9 @@ export default function Layout() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
 
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-6 z-10 transition-colors duration-300">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-white">Web Dashboard</h2>
+          <h2 className="text-base font-bold text-slate-800 dark:text-white">{location.pathname.startsWith('/surat-online') ? 'Layanan Surat' : location.pathname.startsWith('/keuangan') ? 'Keuangan' : location.pathname.startsWith('/admin') ? 'Panel Admin' : ['/profil', '/langganan'].includes(location.pathname) ? 'Akun' : 'Menu Utama'}</h2>
 
           <div className="flex items-center space-x-4">
-            <div className="hidden md:flex items-center bg-slate-100 dark:bg-slate-800 rounded-md px-3 py-1.5 w-64 border border-transparent focus-within:border-teal-500 transition-all">
-              <Search size={16} className="text-slate-400 mr-2" />
-              <input type="text" placeholder="Cari..." className="bg-transparent border-none outline-none text-sm w-full text-slate-700 dark:text-slate-200 placeholder-slate-500" />
-            </div>
-
             <button onClick={() => setIsDark(!isDark)} className="p-2 text-slate-500 hover:text-teal-600 transition-colors">
               {isDark ? <Sun size={20} /> : <Moon size={20} />}
             </button>
@@ -196,7 +213,7 @@ export default function Layout() {
               </div>
               <div className="hidden sm:block">
                 <p className="text-sm font-semibold text-slate-800 dark:text-white leading-tight">{user.name || 'User'}</p>
-                <p className="text-[11px] text-slate-500 capitalize">{user.roles?.[0]?.name || 'Warga'}</p>
+                <p className="text-xs text-slate-500 capitalize">{user.roles?.[0]?.name || 'Warga'}</p>
               </div>
               <ChevronDown size={14} className="text-slate-400" />
             </div>
@@ -206,9 +223,9 @@ export default function Layout() {
         <div className="flex-1 overflow-auto p-6 bg-slate-50/50 dark:bg-slate-950/50">
           <div className="max-w-6xl mx-auto">
             {sub && (sub.state === 'expiring' || sub.state === 'expired') && (
-              <div className={`mb-4 rounded-lg px-4 py-3 text-sm font-medium ${sub.state === 'expired' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
+              <div className={`mb-4 rounded-lg px-4 py-3 text-sm font-medium ${sub.state === 'expired' ? 'Langganan sudah berakhir. Data bisa dilihat dan diunduh, tetapi tidak bisa ditambah atau diubah sebelum diperpanjang.' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
                 {sub.state === 'expired'
-                  ? `Langganan paket ${sub.plan} sudah berakhir pada ${new Date(sub.ends_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}. Buka menu Langganan Saya untuk memperpanjang.`
+                  ? 'Langganan sudah berakhir. Data bisa dilihat dan diunduh, tetapi tidak bisa ditambah atau diubah sebelum diperpanjang.'
                   : `Langganan paket ${sub.plan} berakhir ${sub.days_left === 0 ? 'hari ini' : `dalam ${sub.days_left} hari`} (${new Date(sub.ends_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}). Buka menu Langganan Saya untuk memperpanjang.`}
               </div>
             )}

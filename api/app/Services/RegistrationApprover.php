@@ -41,6 +41,11 @@ class RegistrationApprover
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
         DB::transaction(function () use ($registration, $startsAt, $notes, $password, $plan, $role) {
+            // Kunci baris pendaftaran supaya dua proses bersamaan tidak membuat dua akun
+            if (Registration::whereKey($registration->id)->lockForUpdate()->value('status') !== 'pending') {
+                throw new \RuntimeException('Pendaftaran ini sudah diproses.');
+            }
+
             $tenant = Tenant::create([
                 'name' => $registration->organization_name,
                 'slug' => $this->uniqueSlug($registration->organization_name),
