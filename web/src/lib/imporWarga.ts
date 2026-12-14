@@ -83,38 +83,10 @@ function selJadiTeks(v: unknown, field: string): string {
   return s;
 }
 
-function parseCsv(teks: string): string[][] {
-  const t = teks.replace(/^\uFEFF/, '');
-  const barisPertama = t.split(/\r?\n/, 1)[0] ?? '';
-  const pemisah = (barisPertama.match(/;/g) ?? []).length > (barisPertama.match(/,/g) ?? []).length ? ';' : ',';
-  const hasil: string[][] = [];
-  let baris: string[] = [];
-  let sel = '';
-  let kutip = false;
-  for (let i = 0; i < t.length; i++) {
-    const c = t.charAt(i);
-    if (kutip) {
-      if (c === '"' && t.charAt(i + 1) === '"') { sel += '"'; i++; }
-      else if (c === '"') kutip = false;
-      else sel += c;
-    } else if (c === '"') kutip = true;
-    else if (c === pemisah) { baris.push(sel); sel = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && t.charAt(i + 1) === '\n') i++;
-      baris.push(sel); sel = '';
-      hasil.push(baris); baris = [];
-    } else sel += c;
-  }
-  if (sel !== '' || baris.length) { baris.push(sel); hasil.push(baris); }
-  return hasil;
-}
-
 export async function bacaFileImpor(file: File): Promise<{ rows: BarisImpor[]; tidakDikenal: string[] }> {
   const nama = file.name.toLowerCase();
-  let tabel: unknown[][];
-  if (nama.endsWith('.csv')) tabel = parseCsv(await file.text());
-  else if (nama.endsWith('.xlsx')) tabel = (await readXlsxFile(file)) as unknown as unknown[][];
-  else throw new Error('Format file harus .xlsx atau .csv.');
+  if (!nama.endsWith('.xlsx')) throw new Error('Format file harus .xlsx (Excel).');
+  const tabel = (await readXlsxFile(file)) as unknown as unknown[][];
 
   const judul = tabel[0] ?? [];
   const peta: (string | null)[] = judul.map((j) => PETA[norm(j)] ?? null);
@@ -139,18 +111,34 @@ export async function bacaFileImpor(file: File): Promise<{ rows: BarisImpor[]; t
   return { rows, tidakDikenal };
 }
 
-export function unduhTemplateImpor() {
+export async function unduhTemplateImpor() {
   const contoh = [
     '3171010101010001', 'Budi Santoso', 'Jl. Melati No. 5', '01', '02', 'Sukamaju', 'Cibeunying', 'Bandung', 'Jawa Barat', '40111',
     '3171010101800001', 'Budi Santoso', 'Kepala Keluarga', 'Laki-laki', 'Bandung', '1980-01-01', 'Islam', 'S1', 'Karyawan Swasta',
     'O', 'Kawin', '', 'WNI', '', '', 'Ahmad', 'Siti', 'Milik Sendiri', 'Sesuai Domisili', 'Aktif', '', '',
   ];
-  const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const csv = '\uFEFF' + [KOLOM_TEMPLATE.map(([, l]) => q(l)).join(','), contoh.map(q).join(',')].join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Data Warga');
+  const judul = KOLOM_TEMPLATE.map(([, l]) => l);
+  ws.addRow(judul);
+  ws.addRow(contoh);
+  // Semua kolom berformat Teks (termasuk 1000 baris kosong di bawahnya)
+  for (let r = 1; r <= 1000; r++) {
+    for (let c = 1; c <= judul.length; c++) ws.getCell(r, c).numFmt = '@';
+  }
+  const head = ws.getRow(1);
+  head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+  head.alignment = { vertical: 'middle', wrapText: true };
+  judul.forEach((j, i) => { ws.getColumn(i + 1).width = Math.max(14, j.length + 4); });
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'template-impor-warga.csv';
+  a.download = 'template-impor-warga.xlsx';
   a.click();
   URL.revokeObjectURL(url);
 }
