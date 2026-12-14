@@ -345,10 +345,19 @@ class HouseholdController extends Controller
 
         $label = [
             'nik' => 'NIK', 'name' => 'Nama', 'relation' => 'Hubungan', 'gender' => 'Jenis kelamin',
-            'birth_date' => 'Tanggal lahir', 'housing_status' => 'Status tempat tinggal', 'ktp_status' => 'Status KTP',
+            'birth_place' => 'Tempat lahir', 'birth_date' => 'Tanggal lahir', 'religion' => 'Agama',
+            'occupation' => 'Pekerjaan', 'marital_status' => 'Status perkawinan',
+            'housing_status' => 'Status tempat tinggal', 'ktp_status' => 'Status KTP',
             'resident_status' => 'Status warga', 'blood_type' => 'Golongan darah', 'citizenship' => 'Kewarganegaraan',
             'marriage_date' => 'Tanggal perkawinan', 'move_date' => 'Tanggal pindah',
         ];
+        $labelKk = [
+            'head_name' => 'Nama kepala keluarga', 'address' => 'Alamat', 'rt' => 'RT', 'rw' => 'RW',
+            'village' => 'Kelurahan/Desa', 'district' => 'Kecamatan', 'city' => 'Kota/Kabupaten',
+            'province' => 'Provinsi', 'postal_code' => 'Kode pos',
+        ];
+        // Kolom anggota yang ditandai kalau kosong (tidak menolak impor).
+        $penting = ['gender', 'birth_place', 'birth_date', 'religion', 'occupation', 'marital_status', 'housing_status', 'ktp_status'];
 
         $nikTerlihat = [];
         $out = [];
@@ -356,14 +365,16 @@ class HouseholdController extends Controller
         foreach ($groups as $g) {
             $kk = (string) $g['kk'];
             $errors = [];
+            $warnings = [];
+            $tidakValid = [];
 
             $h = [];
             foreach (self::HOUSEHOLD_FIELDS as $f) {
                 $h[$f] = collect($g['rows'])->pluck($f)->filter()->first();
             }
             $kepala = collect($g['rows'])->first(fn ($r) => stripos((string) $r['relation'], 'kepala') !== false);
-            if (empty($h['head_name']) && $kepala) {
-                $h['head_name'] = $kepala['name'];
+            if (empty($h['head_name'])) {
+                $h['head_name'] = $kepala['name'] ?? ($g['rows'][0]['name'] ?? null);
             }
 
             $anggota = [];
@@ -393,16 +404,71 @@ class HouseholdController extends Controller
                         'kk_number.digits' => 'Nomor KK harus 16 digit.',
                         'members.*.nik.digits' => 'NIK harus 16 digit.',
                         'members.*.nik.distinct' => 'Ada NIK yang diisi dua kali di KK ini.',
-                        'members.*.housing_status.required_unless' => 'Status tempat tinggal wajib diisi untuk setiap anggota.',
-                        'members.*.ktp_status.required_unless' => 'Status KTP wajib diisi untuk setiap anggota.',
                     ],
                     $attrs
                 );
+
+                // Hanya No KK, NIK, dan Nama yang menolak. Sisanya jadi peringatan.
+                $kunciError = [];
                 if ($v->fails()) {
-                    foreach ($v->errors()->all() as $msg) {
-                        $errors[] = $msg;
+                    foreach ($v->errors()->messages() as $kunci => $pesan) {
+                        if (preg_match('/^members\.(\d+)\.(\w+)$/', $kunci, $mm)) {
+                            $n = (int) $mm[1];
+                            $f = $mm[2];
+                            if (in_array($f, ['nik', 'name'], true)) {
+                                $kunciError[$kunci] = true;
+                                foreach ($pesan as $p) {
+                                    $errors[] = $p;
+                                }
+                            } elseif (isset($anggota[$n][$f]) && $anggota[$n][$f] !== null) {
+                                $tidakValid[$n][] = $label[$f] ?? $f;
+                                $anggota[$n][$f] = null;
+                            }
+                        } elseif ($kunci === 'kk_number') {
+                            foreach ($pesan as $p) {
+                                $errors[] = $p;
+                            }
+                        } elseif (isset($labelKk[$kunci])) {
+                            if (! empty($h[$kunci])) {
+                                $tidakValid['kk'][] = $labelKk[$kunci];
+                                $h[$kunci] = null;
+                            }
+                        } else {
+                            foreach ($pesan as $p) {
+                                $errors[] = $p;
+                            }
+                        }
                     }
                 }
+
+                foreach ($anggota as $n => $m) {
+                    $baris = $g['baris'][$n] ?? '?';
+                    if (empty($m['name']) && ! isset($kunciError["members.$n.name"])) {
+                        $errors[] = "Baris $baris: Nama wajib diisi.";
+                    }
+                    if (empty($m['nik']) && ! isset($kunciError["members.$n.nik"])) {
+                        $errors[] = "Baris $baris: NIK wajib diisi.";
+                    }
+                }
+
+                $kepalaAktif = array_filter($anggota, fn ($m) => stripos((string) $m['relation'], 'kepala') !== false
+                    && ! in_array($m['resident_status'], ['Pindah', 'Meninggal Dunia'], true));
+                if (count($kepalaAktif) > 1) {
+                    $errors[] = 'Ada lebih dari satu Kepala Keluarga di KK ini.';
+                }
+
+                $orangSama = [];
+                foreach ($anggota as $m) {
+                    if (empty($m['name']) || empty($m['birth_date'])) {
+                        continue;
+                    }
+                    $k = mb_strtolower(trim($m['name'])) . '|' . $m['birth_date'];
+                    if (isset($orangSama[$k])) {
+                        $errors[] = 'Anggota "' . trim($m['name']) . '" dengan tanggal lahir yang sama terisi dua kali.';
+                    }
+                    $orangSama[$k] = true;
+                }
+
                 if (in_array($kk, $kkAda, true)) {
                     $errors[] = 'Nomor KK ini sudah terdaftar di Data Warga.';
                 }
@@ -419,6 +485,35 @@ class HouseholdController extends Controller
                     }
                     $nikTerlihat[$nik] ??= $kk;
                 }
+
+                // Peringatan: data kosong atau tidak valid (tetap diimpor).
+                $kosongKk = [];
+                foreach ($labelKk as $f => $teks) {
+                    if (empty($h[$f])) {
+                        $kosongKk[] = $teks;
+                    }
+                }
+                if ($kosongKk) {
+                    $warnings[] = 'Data KK: ' . implode(', ', $kosongKk) . ' belum diisi.';
+                }
+                if (! empty($tidakValid['kk'])) {
+                    $warnings[] = 'Data KK: ' . implode(', ', array_unique($tidakValid['kk'])) . ' tidak valid, dikosongkan.';
+                }
+                foreach ($anggota as $n => $m) {
+                    $nama = $m['name'] ?: 'Baris ' . ($g['baris'][$n] ?? '?');
+                    $kosong = [];
+                    foreach ($penting as $f) {
+                        if (empty($m[$f]) && ! in_array($label[$f], $tidakValid[$n] ?? [], true)) {
+                            $kosong[] = $label[$f];
+                        }
+                    }
+                    if ($kosong) {
+                        $warnings[] = "$nama: " . implode(', ', $kosong) . ' belum diisi.';
+                    }
+                    if (! empty($tidakValid[$n])) {
+                        $warnings[] = "$nama: " . implode(', ', array_unique($tidakValid[$n])) . ' tidak valid, dikosongkan.';
+                    }
+                }
             }
 
             $out[] = [
@@ -428,6 +523,7 @@ class HouseholdController extends Controller
                 'anggota' => $anggota,
                 'valid' => count($errors) === 0,
                 'errors' => array_values(array_unique($errors)),
+                'warnings' => array_values(array_unique($warnings)),
             ];
         }
 
@@ -442,10 +538,12 @@ class HouseholdController extends Controller
             'total_kk' => $hasil->count(),
             'kk_valid' => $hasil->where('valid', true)->count(),
             'kk_bermasalah' => $hasil->where('valid', false)->count(),
+            'kk_peringatan' => $hasil->where('valid', true)->filter(fn ($g) => count($g['warnings']) > 0)->count(),
             'warga_valid' => $hasil->where('valid', true)->sum(fn ($g) => count($g['anggota'])),
             'kk' => $hasil->map(fn ($g) => [
                 'kk' => $g['kk'], 'kepala' => $g['kepala'], 'jumlah' => count($g['anggota']),
                 'valid' => $g['valid'], 'errors' => $g['errors'],
+                'peringatan' => $g['warnings'],
             ])->values(),
         ]);
     }

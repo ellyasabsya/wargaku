@@ -6,8 +6,8 @@ import { toast } from '../lib/toast';
 import { bacaFileImpor, unduhTemplateImpor } from '../lib/imporWarga';
 import type { BarisImpor } from '../lib/imporWarga';
 
-type KkPreview = { kk: string; kepala: string; jumlah: number; valid: boolean; errors: string[] };
-type Preview = { total_kk: number; kk_valid: number; kk_bermasalah: number; warga_valid: number; kk: KkPreview[] };
+type KkPreview = { kk: string; kepala: string; jumlah: number; valid: boolean; errors: string[]; peringatan: string[] };
+type Preview = { total_kk: number; kk_valid: number; kk_bermasalah: number; kk_peringatan: number; warga_valid: number; kk: KkPreview[] };
 type Hasil = { kk_masuk: number; warga_masuk: number; gagal: { kk: string; pesan: string }[] };
 
 function pesanError(e: any): string {
@@ -128,10 +128,11 @@ export default function ImporWarga({ onSelesai }: { onSelesai: () => void }) {
 
           {preview && !hasil && (
             <>
-              <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                 <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800"><div className="text-xl font-bold">{preview.total_kk}</div><div className="text-xs text-slate-500">KK di file</div></div>
                 <div className="rounded-lg bg-teal-50 p-3 dark:bg-teal-900/20"><div className="text-xl font-bold text-teal-700">{preview.kk_valid}</div><div className="text-xs text-slate-500">siap diimpor</div></div>
-                <div className="rounded-lg bg-red-50 p-3 dark:bg-red-900/20"><div className="text-xl font-bold text-red-600">{preview.kk_bermasalah}</div><div className="text-xs text-slate-500">bermasalah</div></div>
+                <div className="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20"><div className="text-xl font-bold text-amber-600">{preview.kk_peringatan}</div><div className="text-xs text-slate-500">ada data kosong</div></div>
+                <div className="rounded-lg bg-red-50 p-3 dark:bg-red-900/20"><div className="text-xl font-bold text-red-600">{preview.kk_bermasalah}</div><div className="text-xs text-slate-500">ditolak</div></div>
               </div>
 
               {preview.kk_bermasalah > 0 && (
@@ -147,7 +148,21 @@ export default function ImporWarga({ onSelesai }: { onSelesai: () => void }) {
                 </div>
               )}
 
-              <p className="text-xs text-slate-500">KK yang bermasalah dilewati. Perbaiki di file lalu unggah ulang untuk memasukkannya.</p>
+              {preview.kk_peringatan > 0 && (
+                <div className="max-h-48 space-y-2 overflow-y-auto">
+                  <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">Data kosong (tetap diimpor, lengkapi nanti di Detail KK):</div>
+                  {preview.kk.filter((k) => k.valid && k.peringatan.length > 0).map((k, i) => (
+                    <div key={i} className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900/40 dark:bg-amber-900/20">
+                      <div className="font-semibold">{k.kk} — {k.kepala}</div>
+                      <ul className="mt-1 list-disc pl-5 text-xs text-amber-800 dark:text-amber-200">
+                        {k.peringatan.map((m, j) => <li key={j}>{m}</li>)}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-xs text-slate-500">KK yang ditolak dilewati. Perbaiki di file lalu unggah ulang untuk memasukkannya.</p>
 
               <button type="button" disabled={sibuk || preview.kk_valid === 0} onClick={() => void simpan()} className={`${tombolDasar} w-full justify-center bg-teal-700 text-white hover:bg-teal-800`}>
                 {sibuk ? 'Menyimpan...' : `Simpan ${preview.kk_valid} KK (${preview.warga_valid} warga)`}
