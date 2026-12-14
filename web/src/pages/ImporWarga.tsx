@@ -94,7 +94,7 @@ export default function ImporWarga({ onSelesai }: { onSelesai: () => void }) {
           {!hasil && (
             <>
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                Satu baris untuk satu anggota keluarga. Baris dengan nomor KK yang sama digabung menjadi satu keluarga. Format file: .xlsx atau .csv.
+                Satu baris untuk satu anggota keluarga. Baris dengan nomor KK yang sama digabung menjadi satu keluarga. Format file: .xlsx (Excel).
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Tips: format kolom No KK dan NIK sebagai Teks di Excel supaya digit terakhirnya tidak berubah menjadi 0.
@@ -107,7 +107,7 @@ export default function ImporWarga({ onSelesai }: { onSelesai: () => void }) {
                 <button type="button" disabled={sibuk} onClick={() => input.current?.click()} className={`${tombolDasar} bg-teal-700 text-white hover:bg-teal-800`}>
                   <UploadCloud size={16} /> {namaFile ? 'Ganti file' : 'Pilih file'}
                 </button>
-                <input ref={input} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => void pilihFile(e.target.files?.[0])} />
+                <input ref={input} type="file" accept=".xlsx" className="hidden" onChange={(e) => void pilihFile(e.target.files?.[0])} />
               </div>
 
               {namaFile && <p className="text-sm font-medium">{namaFile}{sibuk && !preview ? ' — membaca...' : ''}</p>}
